@@ -1,0 +1,5 @@
+node_modules/
+dist/
+sim/results/
+*.log
+.DS_Store

@@ -1,0 +1,84 @@
+// Guest arrival generation (spec 5.3): a few guests per day from a seeded
+// generator so runs can be replayed.
+
+import type { GameConfig } from './config';
+import type { ArrivalPreview, EventId, HomeState, SegmentId, StayResult } from './types';
+import { chance, randomInt, rngFor, weightedPick } from './rng';
+import { effectiveBudgetFor, guestBlockers, priceRatioFor } from './hosting';
+
+export interface GeneratedGuest {
+  id: string;
+  segment: SegmentId;
+  effectiveBudget: number;
+}
+
+/**
+ * Candidate segments for a home on a day. Unrated homes only attract segments
+ * whose minimum rating is at or below the unrated threshold (spec 5.3); the
+ * remaining rating, cleanliness and comfort gates are applied at hosting time.
+ */
+function arrivalWeights(cfg: GameConfig, home: HomeState): { id: SegmentId; weight: number }[] {
+  const group = cfg.groups[home.group];
+  return (Object.keys(cfg.segments) as SegmentId[])
+    .map((segment) => ({
+      id: segment,
+      weight:
+        cfg.segments[segment].arrivalWeight *
+        (group.segmentWeightBias[segment] ?? 1),
+    }))
+    .filter((e) => e.weight > 0);
+}
+
+export function generateArrivals(
+  cfg: GameConfig,
+  seed: number,
+  day: number,
+  home: HomeState
+): GeneratedGuest[] {
+  const group = cfg.groups[home.group];
+  const rng = rngFor(seed, 'arrivals', day, home.id);
+  const eventId = eventForDay(cfg, seed, day);
+  const target = cfg.arrivals.min + randomInt(rng, 0, cfg.arrivals.extra + 1);
+  const scaled = cfg.arrivals.min + (target - cfg.arrivals.min) * group.demandMultiplier;
+  const count = Math.max(1, Math.round(scaled));
+  const guests: GeneratedGuest[] = [];
+  for (let i = 0; i < count; i++) {
+    if (i >= cfg.arrivals.min && !chance(rng, cfg.arrivals.extraChance)) continue;
+    const segment = weightedPick(rng, arrivalWeights(cfg, home));
+    guests.push({
+      id: `d${day}-${home.id}-${i}`,
+      segment,
+      effectiveBudget: effectiveBudgetFor(cfg, home, segment, eventId),
+    });
+  }
+  return guests;
+}
+
+export function eventForDay(cfg: GameConfig, seed: number, day: number): EventId {
+  const rng = rngFor(seed, 'event', day);
+  return weightedPick(
+    rng,
+    (Object.keys(cfg.events) as EventId[]).map((id) => ({ id, weight: cfg.events[id].weight }))
+  );
+}
+
+/** Preview arrivals with fit information for the UI. */
+export function previewArrivals(
+  cfg: GameConfig,
+  seed: number,
+  day: number,
+  home: HomeState
+): ArrivalPreview[] {
+  const eventId = eventForDay(cfg, seed, day);
+  return generateArrivals(cfg, seed, day, home).map((g) => {
+    const blockers = guestBlockers(cfg, home, g.segment, eventId);
+    return {
+      ...g,
+      fits: blockers.length === 0 && home.rate <= g.effectiveBudget,
+      priceRatio: priceRatioFor(home.rate, g.effectiveBudget),
+      blockers,
+    };
+  });
+}
+
+export type { StayResult };

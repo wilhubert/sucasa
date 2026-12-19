@@ -1,0 +1,553 @@
+// ---------------------------------------------------------------------------
+// Game configuration: every number from spec section 5 lives here.
+//
+// Tags:
+//   [spec]       number taken directly from the build spec
+//   [placeholder] a guess inherited from the throwaway prototype or made for
+//                 this build; must be validated by simulation and playtests
+//
+// No gameplay constant should appear anywhere else in the engine.
+// ---------------------------------------------------------------------------
+
+import type { ActionId, ChallengeId, EventId, GroupId, SegmentId } from './types';
+
+export interface SegmentConfig {
+  label: string;
+  baseBudget: number; // [spec]
+  /** Minimum home rating; null means the segment accepts unrated homes. [spec] */
+  minRating: number | null; // [spec]
+  minCleanliness: number; // [spec]
+  minComfort: number; // [spec]
+  noiseSensitivity: number; // [spec]
+  amenityWeight: number; // [spec]
+  arrivalWeight: number; // [placeholder] relative chance of appearing per day
+  /** Premium segments avoid homes whose price looks suspiciously low. [placeholder] */
+  premium: boolean; // [placeholder]
+}
+
+export interface EventConfig {
+  label: string;
+  budgetMultiplier: number; // [spec]
+  tipMultiplier: number; // [spec]
+  amenityDelta: number; // [spec] applies to the location for the day
+  noiseDelta: number; // [spec] applies to the location for the day
+  weight: number; // [placeholder] fallback when real weather is unavailable
+}
+
+export interface GroupConfig {
+  label: string;
+  accommodations: { id: string; label: string }[]; // [spec] types in a group play identically
+  /** Multiplier on arrivals per day. [placeholder] interpretation of the spec's strength/weakness prose */
+  demandMultiplier: number; // [placeholder]
+  /** Daily upkeep paid from the shared pot. [placeholder] */
+  upkeepPerDay: number; // [placeholder]
+  /** Permanent noise modifier for this kind of building. [placeholder] */
+  inherentNoise: number; // [placeholder]
+  /** Fame gained per successful stay on top of normal wear. [placeholder] */
+  fameGainPerStay: number; // [placeholder]
+  /** Scales how strongly the day's event swings guest budgets (1 = normal). [placeholder] */
+  weatherSensitivity: number; // [placeholder]
+  /** Stays allowed per day; the second only ever happens at a bargain price (spec 5.5). */
+  maxStaysPerDay: number; // [placeholder] (bargain rule itself is [spec])
+  /** Multipliers on segment arrival weights. [placeholder] */
+  segmentWeightBias: Partial<Record<SegmentId, number>>; // [placeholder]
+}
+
+export interface ChallengeConfig {
+  label: string;
+  cost: number; // [spec] full response
+  rewardCoins: number; // [spec]
+  rewardRating: number; // [spec] applied to the affected home(s)
+  affectsAllHomes: boolean; // [placeholder] group-wide vs single-home reward
+}
+
+export interface GameConfig {
+  economy: {
+    startingPot: number; // [spec] 1000
+    homeCost: number; // [spec] 600 per home, paid when a member joins
+  };
+
+  home: {
+    initial: {
+      cleanliness: number; // [spec]
+      comfort: number; // [spec]
+      fame: number; // [spec]
+      rate: number; // [spec]
+      level: number; // [spec]
+    };
+    statClamp: { min: number; max: number }; // [placeholder]
+    fameClamp: { min: number; max: number }; // [placeholder]
+    noiseClamp: { min: number; max: number }; // [placeholder]
+    amenitiesClamp: { min: number; max: number }; // [placeholder]
+    /** Days during which the accommodation type can still be switched. [spec] */
+    switchWindowDays: number; // [spec 5.2]
+  };
+
+  locations: Record<
+    'oldTown' | 'canalSide' | 'stationArea' | 'quietSuburb',
+    { label: string; noise: number; amenities: number } // [spec 5.7] area presets
+  >;
+
+  groups: Record<GroupId, GroupConfig>;
+
+  segments: Record<SegmentId, SegmentConfig>;
+
+  arrivals: {
+    min: number; // [placeholder] "a few guests per day"
+    extra: number; // [placeholder] additional candidate guests
+    extraChance: number; // [placeholder]
+  };
+
+  events: Record<EventId, EventConfig>;
+
+  hosting: {
+    starFactor: {
+      unrated: number; // [spec] 0.85
+      base: number; // [spec] 0.7
+      perRating: number; // [spec] 0.1
+    };
+    locationFactor: {
+      perAmenity: number; // [spec] 0.02
+      baseline: number; // [spec] 5
+    };
+    income: {
+      fameDivisor: number; // [spec] income = (rate + fame/2) * tipMultiplier
+      highRatingBonus: {
+        amount: number; // [spec] 20
+        minRating: number; // [spec] 4.5
+        minPriceRatio: number; // [spec] 0.9 of effective budget
+      };
+    };
+    wear: {
+      cleanliness: number; // [spec] -15 per stay
+      comfort: number; // [spec] -5
+      fame: number; // [spec] -5
+    };
+    /** A second stay in one day only happens at or below this price ratio. [spec] */
+    bargainRatio: number; // [spec] 0.7
+    /** Unrated (New) homes only attract segments whose min rating is this or lower. [spec 5.3] */
+    unratedMaxMinRating: number; // [spec] 3.5
+  };
+
+  review: {
+    base: number; // [spec] 1.5
+    cleanlinessWeight: number; // [spec] 0.012
+    comfortWeight: number; // [spec] 0.01
+    amenitiesWeight: number; // [spec] 0.1 (times segment amenity weight)
+    noiseWeight: number; // [spec] 0.1 (times segment noise sensitivity)
+    clamp: { min: number; max: number }; // [spec] 1 to 5
+    priceValue: {
+      bargain: number; // [spec] 1.0 at <= 70% of budget
+      good: number; // [spec] 0.8 up to 85%
+      fair: number; // [spec] 0.3 up to 95%
+      none: number; // [spec] 0 above
+    };
+    /** Rating = average of the last N review scores plus adjustments. [spec] */
+    ratingWindow: number; // [spec] 8
+    /** Prices below this ratio of expected budget look suspicious. [placeholder] */
+    suspicion: {
+      priceRatio: number; // [placeholder] ~50%
+      scorePenalty: number; // [placeholder]
+    };
+    comments: {
+      positive: Record<'cleanliness' | 'comfort' | 'amenities' | 'noise' | 'price' | 'suspicion', string>;
+      negative: Record<'cleanliness' | 'comfort' | 'amenities' | 'noise' | 'price' | 'suspicion', string>;
+      neutral: string[]; // [placeholder]
+    };
+  };
+
+  actions: {
+    [K in Exclude<ActionId, 'upgrade'>]: {
+      label: string;
+      cost: number;
+      cleanliness?: number;
+      comfort?: number;
+      fame?: number;
+      noise?: number;
+      amenities?: number;
+      /** For promote: also suggested while fame is below this. [placeholder] */
+      suggestBelowFame?: number;
+    };
+  } & {
+    upgrade: {
+      label: string;
+      costPerLevel: number; // [spec] 100 * level
+      maxLevel: number; // [spec] 4
+      rateBonus: number; // [spec] +10
+      statBonus: number; // [spec] +20 to a chosen stat
+    };
+  };
+
+  /** How many suggested actions the Manage screen shows before "More actions". [spec 5.8] */
+  suggestedActionsCount: number; // [spec] 2-3
+
+  challenges: {
+    /** First challenges fire when total guests hosted reach these numbers. [spec] */
+    triggerAtTotalStays: number[]; // [spec] 2, 4, 6
+    /** Afterwards, a challenge appears every N days. [placeholder] */
+    intervalDays: number; // [placeholder]
+    /** Response window; after this the default resolves it. [placeholder, spec says 48-72h] */
+    windowDays: number;
+    defaultResponse: 'patch'; // [placeholder] non-punitive default
+    patchCostFactor: number; // [spec] half cost
+    patchRewardFactor: number; // [spec] half reward
+    ignoreRatingPenalty: number; // [placeholder] small rating penalty for ignoring
+    table: Record<ChallengeId, ChallengeConfig>; // [spec 5.9]
+  };
+
+  hospitality: {
+    /** XP per successful stay, scaled by the review score. [placeholder] */
+    xpPerStayScore: number; // [placeholder] xp = score * this
+    /** Cumulative XP needed to reach level n is levelStep * (n-1) * n. [placeholder] */
+    levelStep: number; // [placeholder]
+  };
+
+  season: {
+    lengthDays: number; // [spec] 4-6 weeks; 35 days chosen
+  };
+
+  sitter: {
+    /** Chance each candidate guest still arrives at an absent member's home. [placeholder] */
+    arrivalChance: number; // [placeholder]
+    wearMultiplier: number; // [placeholder]
+  };
+
+  heritageUnlock: {
+    hospitalityLevel: number; // [spec ~5]; [decision needed: level only or level + saved amount]
+    savedAmount: number | null; // null = level only (default until the owner decides)
+  };
+
+  /** Optional group features (spec 5.10) — implemented but not wired into the solo flow. */
+  crossStay: {
+    minRating: number; // [spec]
+    minCleanliness: number; // [spec]
+    minComfort: number; // [spec]
+    rewardCoins: number; // [spec]
+    rewardGuests: number; // [spec]
+    rewardRating: number; // [spec]
+    upkeepCleanliness: number; // [spec]
+  };
+
+  wager: {
+    perSeasonLimit: number; // [spec]
+    stake: number; // [spec]
+    safeThreshold: number; // [spec] 10.4
+    safePayout: number; // [spec] 150
+    riskyThreshold: number; // [spec] 11.0
+    riskyPayout: number; // [spec] 220
+    lossRatingPenalty: number; // [spec] 0.1
+  };
+}
+
+export const CONFIG: GameConfig = {
+  economy: {
+    startingPot: 1000,
+    homeCost: 600,
+  },
+
+  home: {
+    initial: { cleanliness: 60, comfort: 50, fame: 20, rate: 80, level: 1 },
+    statClamp: { min: 0, max: 100 },
+    fameClamp: { min: 0, max: 999 },
+    noiseClamp: { min: 0, max: 10 },
+    // [placeholder, tuned in v0.2] 10 instead of 15: repeatable local-partner
+    // buys were stacking amenities without limit and erasing location identity.
+    amenitiesClamp: { min: 0, max: 10 },
+    switchWindowDays: 3,
+  },
+
+  locations: {
+    oldTown: { label: 'Old town', noise: 7, amenities: 9 },
+    canalSide: { label: 'Canal side', noise: 4, amenities: 7 },
+    stationArea: { label: 'Station area', noise: 8, amenities: 6 },
+    quietSuburb: { label: 'Quiet suburb', noise: 2, amenities: 3 },
+  },
+
+  groups: {
+    exotic: {
+      label: 'Exotic',
+      accommodations: [
+        { id: 'houseboat', label: 'Houseboat' },
+        { id: 'treehouse', label: 'Treehouse' },
+        { id: 'windmill', label: 'Windmill' },
+        { id: 'lighthouse', label: 'Lighthouse' },
+      ],
+      demandMultiplier: 0.9,
+      upkeepPerDay: 5,
+      inherentNoise: 0,
+      fameGainPerStay: 3,
+      weatherSensitivity: 1.5,
+      maxStaysPerDay: 1,
+      segmentWeightBias: {},
+    },
+    pristine: {
+      label: 'Pristine',
+      accommodations: [
+        { id: 'apartment', label: 'Apartment' },
+        { id: 'cityHouse', label: 'City house' },
+        { id: 'loft', label: 'Loft' },
+      ],
+      demandMultiplier: 1.2,
+      upkeepPerDay: 5,
+      inherentNoise: 2,
+      fameGainPerStay: 0,
+      weatherSensitivity: 1,
+      maxStaysPerDay: 2,
+      segmentWeightBias: {},
+    },
+    cozy: {
+      label: 'Cozy',
+      accommodations: [
+        { id: 'cottage', label: 'Cottage' },
+        { id: 'cabin', label: 'Cabin' },
+        { id: 'farmhouse', label: 'Farmhouse' },
+        { id: 'chalet', label: 'Chalet' },
+      ],
+      demandMultiplier: 0.8,
+      upkeepPerDay: 2,
+      inherentNoise: -2,
+      fameGainPerStay: 0,
+      weatherSensitivity: 0.8,
+      maxStaysPerDay: 2,
+      segmentWeightBias: {},
+    },
+    heritage: {
+      label: 'Heritage',
+      accommodations: [
+        { id: 'manorWing', label: 'Manor wing' },
+        { id: 'castle', label: 'Castle' },
+        { id: 'riad', label: 'Riad' },
+      ],
+      demandMultiplier: 1.0,
+      upkeepPerDay: 15,
+      inherentNoise: 0,
+      fameGainPerStay: 1,
+      weatherSensitivity: 1,
+      maxStaysPerDay: 2,
+      segmentWeightBias: { businessTraveler: 1.6, couple: 1.3, budgetTraveler: 0.4 },
+    },
+  },
+
+  segments: {
+    budgetTraveler: {
+      label: 'Budget traveler',
+      baseBudget: 90,
+      minRating: null,
+      minCleanliness: 40,
+      minComfort: 30,
+      noiseSensitivity: 0.3,
+      amenityWeight: 1.0,
+      arrivalWeight: 1.0,
+      premium: false,
+    },
+    couple: {
+      label: 'Couple',
+      baseBudget: 140,
+      minRating: 3.5,
+      minCleanliness: 55,
+      minComfort: 45,
+      noiseSensitivity: 0.6,
+      amenityWeight: 0.8,
+      arrivalWeight: 1.0,
+      premium: false,
+    },
+    family: {
+      label: 'Family',
+      baseBudget: 170,
+      minRating: 4.0,
+      minCleanliness: 60,
+      minComfort: 55,
+      noiseSensitivity: 1.0,
+      amenityWeight: 0.5,
+      arrivalWeight: 0.8,
+      premium: false,
+    },
+    businessTraveler: {
+      label: 'Business traveler',
+      baseBudget: 200,
+      minRating: 4.4,
+      minCleanliness: 65,
+      minComfort: 50,
+      noiseSensitivity: 0.9,
+      amenityWeight: 0.7,
+      arrivalWeight: 0.6,
+      premium: true,
+    },
+  },
+
+  arrivals: {
+    min: 2,
+    extra: 2,
+    extraChance: 0.4,
+  },
+
+  events: {
+    sunnyWeekend: {
+      label: 'Sunny weekend',
+      budgetMultiplier: 1.1,
+      tipMultiplier: 1.1,
+      amenityDelta: 1,
+      noiseDelta: 0,
+      weight: 0.3,
+    },
+    rainyWeek: {
+      label: 'Rainy week',
+      budgetMultiplier: 0.9,
+      tipMultiplier: 0.9,
+      amenityDelta: -1,
+      noiseDelta: 0,
+      weight: 0.25,
+    },
+    cityFestival: {
+      label: 'City festival',
+      budgetMultiplier: 1.3,
+      tipMultiplier: 1.3,
+      amenityDelta: 0,
+      noiseDelta: 2,
+      weight: 0.15,
+    },
+    quietSeason: {
+      label: 'Quiet season',
+      budgetMultiplier: 0.8,
+      tipMultiplier: 0.8,
+      amenityDelta: 0,
+      noiseDelta: 0,
+      weight: 0.3,
+    },
+  },
+
+  hosting: {
+    starFactor: { unrated: 0.85, base: 0.7, perRating: 0.1 },
+    locationFactor: { perAmenity: 0.02, baseline: 5 },
+    income: {
+      fameDivisor: 2,
+      highRatingBonus: { amount: 20, minRating: 4.5, minPriceRatio: 0.9 },
+    },
+    wear: { cleanliness: -15, comfort: -5, fame: -5 },
+    bargainRatio: 0.7,
+    unratedMaxMinRating: 3.5,
+  },
+
+  review: {
+    // [placeholder, tuned in v0.2] base 1.2 instead of the prototype's 1.5:
+    // at 1.5 a well-run home pins the rating at the 5.0 clamp, which kills the
+    // price-value trade-off and makes "price just under budget" dominant.
+    base: 1.2,
+    cleanlinessWeight: 0.012,
+    comfortWeight: 0.01,
+    amenitiesWeight: 0.1,
+    noiseWeight: 0.1,
+    clamp: { min: 1, max: 5 },
+    priceValue: { bargain: 1.0, good: 0.8, fair: 0.3, none: 0 },
+    ratingWindow: 8,
+    suspicion: { priceRatio: 0.5, scorePenalty: 0.4 },
+    comments: {
+      positive: {
+        cleanliness: 'Spotless on arrival.',
+        comfort: 'The beds were so comfortable.',
+        amenities: 'Loved the neighbourhood.',
+        noise: 'Quiet and restful.',
+        price: 'Great value for money.',
+        suspicion: '',
+      },
+      negative: {
+        cleanliness: 'The place needed a good clean.',
+        comfort: 'The furniture has seen better days.',
+        amenities: 'Not much to do around here.',
+        noise: 'Street noise kept us awake.',
+        price: 'Overpriced for what it was.',
+        suspicion: 'So cheap we worried something was wrong.',
+      },
+      neutral: ['A pleasant stay.', 'Just what we needed.', 'Would come back.'],
+    },
+  },
+
+  actions: {
+    clean: { label: 'Clean', cost: 25, cleanliness: 20 },
+    furnish: { label: 'Furnish', cost: 50, comfort: 20 },
+    promote: { label: 'Promote', cost: 35, fame: 15, suggestBelowFame: 30 },
+    soundproof: { label: 'Soundproof', cost: 60, noise: -2 },
+    localPartners: { label: 'Local partners', cost: 40, amenities: 1 },
+    upgrade: {
+      label: 'Upgrade',
+      costPerLevel: 100,
+      maxLevel: 4,
+      rateBonus: 10,
+      statBonus: 20,
+    },
+  },
+
+  suggestedActionsCount: 3,
+
+  challenges: {
+    triggerAtTotalStays: [2, 4, 6],
+    intervalDays: 7,
+    windowDays: 2,
+    defaultResponse: 'patch',
+    patchCostFactor: 0.5,
+    patchRewardFactor: 0.5,
+    ignoreRatingPenalty: -0.1,
+    table: {
+      burstPipe: {
+        label: 'Burst pipe',
+        cost: 80,
+        rewardCoins: 120,
+        rewardRating: 0,
+        affectsAllHomes: false,
+      },
+      criticVisit: {
+        label: 'Critic visit',
+        cost: 120,
+        rewardCoins: 0,
+        rewardRating: 0.2,
+        affectsAllHomes: true,
+      },
+      twoCityFestival: {
+        label: 'Two-city festival',
+        cost: 100,
+        rewardCoins: 100,
+        rewardRating: 0.1,
+        affectsAllHomes: true,
+      },
+    },
+  },
+
+  hospitality: {
+    xpPerStayScore: 10,
+    levelStep: 125,
+  },
+
+  season: {
+    lengthDays: 35,
+  },
+
+  sitter: {
+    arrivalChance: 0.5,
+    wearMultiplier: 0.5,
+  },
+
+  heritageUnlock: {
+    hospitalityLevel: 5,
+    savedAmount: null,
+  },
+
+  crossStay: {
+    minRating: 4.0,
+    minCleanliness: 50,
+    minComfort: 40,
+    rewardCoins: 100,
+    rewardGuests: 1,
+    rewardRating: 0.1,
+    upkeepCleanliness: 5,
+  },
+
+  wager: {
+    perSeasonLimit: 1,
+    stake: 100,
+    safeThreshold: 10.4,
+    safePayout: 150,
+    riskyThreshold: 11.0,
+    riskyPayout: 220,
+    lossRatingPenalty: 0.1,
+  },
+};
