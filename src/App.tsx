@@ -168,7 +168,8 @@ function Wizard({
   const [location, setLocation] = useState<LocationPresetId>('oldTown');
   const [group, setGroup] = useState<GroupId>('pristine');
   const [accommodation, setAccommodation] = useState('apartment');
-  const [seed, setSeed] = useState(() => Math.floor(Math.random() * 1_000_000));
+  // The world seed is picked silently; players never see or set it.
+  const [seed] = useState(() => Math.floor(Math.random() * 1_000_000));
   const heritageLevel = CONFIG.heritageUnlock.hospitalityLevel;
 
   return (
@@ -287,10 +288,6 @@ function Wizard({
               ))}
             </select>
           </label>
-          <details>
-            <summary className="m">Advanced: game seed</summary>
-            <input type="number" value={seed} onChange={(e) => setSeed(Number(e.target.value))} />
-          </details>
           <div className="row push">
             <button onClick={() => setStep('b')}>Back</button>
             <button

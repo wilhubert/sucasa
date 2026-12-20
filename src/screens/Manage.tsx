@@ -22,6 +22,7 @@ export function Manage({
 }) {
   const home = state.homes[0];
   const [showMore, setShowMore] = useState(false);
+  const [showHelp, setShowHelp] = useState(false);
   const sliderMax = Math.max(200, preview.priceHint.max + 20, home.rate + 20);
 
   const toggleAction = (id: ActionId) => {
@@ -53,10 +54,15 @@ export function Manage({
             onChange={(e) => setPending({ ...pending, rate: Math.max(0, Number(e.target.value)) })}
           />
         </div>
-        <span className="m">
-          Guests today expect around {preview.priceHint.min}–{preview.priceHint.max} coins. Sweet spot: about{' '}
-          {preview.priceHint.sweet}. Too low looks suspicious; too high sends them away.
-        </span>
+        <button className="link" onClick={() => setShowHelp(!showHelp)}>
+          {showHelp ? 'Hide help' : 'Get help'}
+        </button>
+        {showHelp && (
+          <span className="m">
+            Guests today expect around {preview.priceHint.min}–{preview.priceHint.max} coins. Sweet spot: about{' '}
+            {preview.priceHint.sweet}. Too low looks suspicious; too high sends them away.
+          </span>
+        )}
 
         <h2>Suggested actions</h2>
         <div className="row">
