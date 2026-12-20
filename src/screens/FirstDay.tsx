@@ -93,12 +93,12 @@ export function FirstDay({
                 1. Set your first price
               </h3>
               <span className="font-mono text-mono-md text-light-primary tabular-nums">
-                {rate} coins / night
+                ${rate} / night
               </span>
             </div>
             <p className="font-body text-body-sm text-light-on-surface-variant text-pretty">
               New homes get more guests at friendly prices. Guests today expect about{' '}
-              {preview.priceHint.max} coins.
+              ${preview.priceHint.max}.
             </p>
             <input
               type="range"
@@ -140,7 +140,7 @@ export function FirstDay({
           <span className="font-body text-label-lg">Set price and continue</span>
         </Button>
         <p className="font-body text-body-sm text-light-on-surface-variant text-center">
-          Sweet spot today is around {sweet} coins.
+          Sweet spot today is around ${sweet}.
         </p>
         </div>
       </main>

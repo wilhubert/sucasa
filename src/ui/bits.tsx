@@ -86,8 +86,8 @@ export function CoinPill({ coins, showWord = false }: { coins: number; showWord?
     <div className="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-low border border-light-outline-variant/50 shadow-sm">
       <Icon name="toll" fill className="text-title-md text-light-primary" />
       <span className="font-mono text-mono-md text-light-on-surface tabular-nums">
-        {coins}
-        {showWord ? ' coins' : ''}
+        {`$${coins}`}
+        {showWord ? ' shared pot' : ''}
       </span>
     </div>
   );

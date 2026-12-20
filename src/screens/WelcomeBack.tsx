@@ -48,7 +48,7 @@ export function WelcomeBack({
         <div className="inline-flex items-center gap-gutter-sm px-gutter-md md:px-gutter-lg py-gutter-xs md:py-gutter-sm rounded-full bg-light-secondary-container text-light-on-secondary-container">
           <Icon name="savings" className="text-base md:text-lg" />
           <span className="hidden md:inline font-body text-label-lg">Shared pot:</span>
-          <span className="font-mono text-mono-sm md:text-mono-md tabular-nums">{state.pot}</span>
+          <span className="font-mono text-mono-sm md:text-mono-md tabular-nums">${state.pot}</span>
         </div>
       </header>
 
@@ -88,10 +88,10 @@ export function WelcomeBack({
               </div>
               <div className="rounded-lg bg-light-surface-container-low p-gutter-sm md:p-gutter-md text-center">
                 <div className="font-mono text-mono-md text-success tabular-nums">
-                  +{lastIncome}
+                  +${lastIncome}
                 </div>
                 <div className="font-body text-label-sm text-light-on-surface-variant">
-                  Coins to pot
+                  Added to pot
                 </div>
               </div>
               <div className="rounded-lg bg-light-surface-container-low p-gutter-sm md:p-gutter-md text-center">
@@ -145,7 +145,7 @@ export function WelcomeBack({
                   Welcome-back gift
                 </h2>
                 <p className="font-body text-body-sm text-light-on-surface-variant">
-                  50 coins for your shared pot
+                  $50 for your shared pot
                 </p>
               </div>
             </div>

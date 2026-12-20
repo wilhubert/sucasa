@@ -174,6 +174,8 @@ export function YourGuesthouse({
   preview,
   houseImage,
   houseTitle,
+  declined,
+  onToggleDecline,
   onBack,
   onManage,
   onEndDay,
@@ -183,6 +185,9 @@ export function YourGuesthouse({
   preview: DayPreview;
   houseImage: string;
   houseTitle: string;
+  /** Arrival ids the player has turned away for today. */
+  declined: Set<string>;
+  onToggleDecline: (arrivalId: string) => void;
   onBack: () => void;
   onManage: () => void;
   onEndDay: () => void;
@@ -251,7 +256,7 @@ export function YourGuesthouse({
         <div className="shrink-0 inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-low border border-light-outline-variant/50 shadow-sm">
           <Icon name="toll" fill className="text-title-md text-light-primary" />
           <span className="font-mono text-mono-md text-light-on-surface tabular-nums">
-            {state.pot}
+            ${state.pot}
           </span>
         </div>
       </header>
@@ -403,7 +408,7 @@ export function YourGuesthouse({
               Today's guests
             </h2>
             <span className="font-mono text-mono-sm text-light-on-surface-variant tabular-nums">
-              Rate: {home.rate} coins
+              Rate: ${home.rate}
             </span>
           </div>
           {preview.arrivals.length === 0 ? (
@@ -418,11 +423,17 @@ export function YourGuesthouse({
                 const seg = CONFIG.segments[a.segment];
                 const persona = guestById(a.personaId);
                 const fit = personaFit(GAME_CONFIG, home, a.personaId);
+                const budget = Math.round(a.effectiveBudget);
+                const turnedAway = declined.has(a.id);
                 return (
                   <article
                     key={a.id}
                     className={`rounded-xl p-gutter-lg shadow-sm flex flex-col gap-gutter-sm ${
-                      a.fits ? 'bg-light-surface-container-low' : 'bg-light-surface-container-low opacity-70'
+                      turnedAway
+                        ? 'bg-light-surface-container-low opacity-60 border border-dashed border-light-outline-variant'
+                        : a.fits
+                          ? 'bg-light-surface-container-low'
+                          : 'bg-light-surface-container-low opacity-70'
                     }`}
                   >
                     <header className="flex items-start justify-between gap-gutter-sm">
@@ -431,7 +442,7 @@ export function YourGuesthouse({
                           <img
                             src={persona.avatar}
                             alt={persona.name}
-                            className="w-10 h-10 rounded-full object-cover shrink-0"
+                            className={`w-10 h-10 rounded-full object-cover shrink-0 ${turnedAway ? 'grayscale' : ''}`}
                           />
                         ) : (
                           <div
@@ -451,29 +462,57 @@ export function YourGuesthouse({
                           <p className="font-body text-body-sm text-light-on-surface-variant">
                             {persona
                               ? `${archetypeLabelOf(persona)} · ${persona.stayNights} night${persona.stayNights === 1 ? '' : 's'} · ${
-                                  a.fits
-                                    ? fit.mismatched && fit.soothed
-                                      ? 'off their beaten path, but your decor won them over'
-                                      : 'ready to book your place'
-                                    : a.blockers[0] ?? 'looking elsewhere'
+                                  turnedAway
+                                    ? a.fits
+                                      ? `turned away — word gets around (${-CONFIG.refusal.famePenalty} fame)`
+                                      : 'turned away — they were not going to book anyway'
+                                    : a.fits
+                                      ? fit.mismatched && fit.soothed
+                                        ? 'off their beaten path, but your decor won them over'
+                                        : 'ready to book your place'
+                                      : a.blockers[0] ?? 'looking elsewhere'
                                 }`
-                              : a.fits
-                                ? 'Ready to book your place'
-                                : a.blockers[0] ?? 'Looking elsewhere'}
+                              : turnedAway
+                                ? 'Turned away for today'
+                                : a.fits
+                                  ? 'Ready to book your place'
+                                  : a.blockers[0] ?? 'Looking elsewhere'}
                           </p>
                         </div>
                       </div>
                       <span className="shrink-0 inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container-lowest font-mono text-mono-sm text-light-tertiary tabular-nums">
-                        {a.effectiveBudget} coins
+                        ${budget}
                       </span>
                     </header>
-                    {a.fits && (
-                      <p className="font-body text-body-sm text-light-on-surface-variant text-pretty">
-                        {home.rate <= a.effectiveBudget * 0.8
-                          ? `Your ${home.rate}-coin rate is a great bargain for them—room for another guest today.`
-                          : `Your ${home.rate}-coin rate fits their ${a.effectiveBudget}-coin budget.`}
-                      </p>
-                    )}
+                    <div className="flex items-center justify-between gap-gutter-sm">
+                      {a.fits && !turnedAway && (
+                        <p className="font-body text-body-sm text-light-on-surface-variant text-pretty flex-1">
+                          {home.rate <= a.effectiveBudget * 0.8
+                            ? `Your $${home.rate} rate is a great bargain for them—room for another guest today.`
+                            : `Your $${home.rate} rate fits their $${budget} budget.`}
+                        </p>
+                      )}
+                      {turnedAway ? (
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          className="ml-auto"
+                          onClick={() => onToggleDecline(a.id)}
+                        >
+                          <span className="font-body text-label-sm">Welcome them back</span>
+                        </Button>
+                      ) : (
+                        <Button
+                          variant="neutral"
+                          size="sm"
+                          className="ml-auto shrink-0"
+                          onClick={() => onToggleDecline(a.id)}
+                        >
+                          <Icon name="door_front" className="text-body-md" />
+                          <span className="font-body text-label-sm">Turn away</span>
+                        </Button>
+                      )}
+                    </div>
                   </article>
                 );
               })}
@@ -499,6 +538,14 @@ export function YourGuesthouse({
             <span className="font-body text-label-lg">Manage</span>
           </Button>
         </section>
+
+        {declined.size > 0 && (
+          <p className="font-body text-body-sm text-light-on-surface-variant">
+            {declined.size} {declined.size === 1 ? 'guest will be' : 'guests will be'} turned away
+            when the day ends — each one who would have booked costs{' '}
+            {-CONFIG.refusal.famePenalty} fame (Promote wins it back).
+          </p>
+        )}
 
         {welcomed && (
           <div className="rounded-xl bg-light-tertiary text-light-on-tertiary p-gutter-lg shadow-sm flex items-center justify-between gap-gutter-md">
@@ -538,9 +585,9 @@ export function YourGuesthouse({
                   <span className="font-body text-title-md text-light-on-surface">{e.label}</span>
                   <span className="font-body text-body-sm text-light-tertiary">
                     {e.amenityDelta > 0
-                      ? `+${e.amenityDelta} amenity`
+                      ? 'More things to do'
                       : e.amenityDelta < 0
-                        ? `${e.amenityDelta} amenity`
+                        ? 'Fewer things to do'
                         : e.noiseDelta > 0
                           ? `+${e.noiseDelta} noise`
                           : 'Steady stay'}
@@ -560,8 +607,9 @@ export function YourGuesthouse({
                 {location.label} · your street today
               </p>
             </div>
-            <span className="font-mono text-mono-sm text-light-tertiary tabular-nums">
-              Noise {Math.round(home.noise)}/10 · Amen {Math.round(home.amenities)}/10
+            <span className="flex flex-col items-end font-mono text-mono-sm text-light-tertiary tabular-nums">
+              <span>Noise {Math.round(home.noise)}/10</span>
+              <span>Things to do {Math.round(home.amenities)}/10</span>
             </span>
           </div>
         </Card>

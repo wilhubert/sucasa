@@ -116,4 +116,24 @@ describe('app flow', () => {
     const placed = JSON.parse(localStorage.getItem('sucasa-decor-v1') ?? '{}');
     expect(placed.porch).toBe('lantern');
   });
+
+  it('turns an arriving guest away before the day ends', () => {
+    render(<App />);
+    onboard();
+
+    // Refuse the first arrival; the card flips to an undo state.
+    fireEvent.click(screen.getAllByRole('button', { name: /Turn away/i })[0]);
+    expect(screen.getByRole('button', { name: /Welcome them back/i })).toBeTruthy();
+    expect(screen.getByText(/will be turned away when the day ends/i)).toBeTruthy();
+
+    // Undo also works.
+    fireEvent.click(screen.getByRole('button', { name: /Welcome them back/i }));
+    expect(screen.getAllByRole('button', { name: /Turn away/i }).length).toBeGreaterThan(0);
+
+    // Refuse again and finish the day with the guest turned away.
+    fireEvent.click(screen.getAllByRole('button', { name: /Turn away/i })[0]);
+    fireEvent.click(screen.getByRole('button', { name: /Welcome guests/i }));
+    expect(screen.getByText(/Good night, Sam/i)).toBeTruthy();
+    expect(screen.getByText("Today's recap")).toBeTruthy();
+  });
 });

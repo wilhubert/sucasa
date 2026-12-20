@@ -359,8 +359,9 @@ export function CrewMap({
             <span className="font-body text-label-sm text-light-on-surface">
               Neighborhood feel
             </span>
-            <span className="font-mono text-mono-sm text-light-tertiary tabular-nums">
-              Noise {feel.noise}/10 · Amen {feel.amenities}/10
+            <span className="flex flex-col items-end font-mono text-mono-sm text-light-tertiary tabular-nums">
+              <span>Noise {feel.noise}/10</span>
+              <span>Things to do {feel.amenities}/10</span>
             </span>
           </div>
 

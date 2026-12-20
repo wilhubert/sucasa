@@ -8,6 +8,38 @@ import type { DayLog, DayPreview, GameState, StayResult } from '../../engine/typ
 import { Button, Icon, Page, Stars } from '../ui/bits';
 import { archetypeLabelOf, guestById } from '../data/guests';
 
+/** One engine blocker string, translated into something a player can act on. */
+function explainBlocker(blocker: string): string {
+  let m = blocker.match(/^rating below ([\d.]+)$/);
+  if (m) return `they only book homes rated ${m[1]} or higher`;
+  m = blocker.match(/^picky off-type guest: rating below ([\d.]+)$/);
+  if (m) return `this stay was off their beaten path, and such guests need a ${m[1]}+ rating first`;
+  m = blocker.match(/^cleanliness below (\d+)$/);
+  if (m) return `your cleanliness was under their ${m[1]} threshold`;
+  m = blocker.match(/^comfort below (\d+)$/);
+  if (m) return `your comfort was under their ${m[1]} threshold`;
+  switch (blocker) {
+    case 'wants a proven home':
+      return 'your home is still unrated, and they only book proven places';
+    case 'wants a proven home before booking off the beaten path':
+      return 'your home is still unrated, and this stay was off their beaten path';
+    case 'price looks too good to be true':
+      return 'your rate looked suspiciously cheap to this seasoned guest';
+    default:
+      return blocker;
+  }
+}
+
+/** Why a guest who arrived today never stayed, in player words. */
+function explainNoStay(result: StayResult, rate: number): string {
+  if (result.status === 'skipped') {
+    return `Your $${rate} nightly rate was above their budget that day.`;
+  }
+  if (!result.reason) return 'They moved on without saying why.';
+  const explained = result.reason.split('; ').map(explainBlocker).join(' and ');
+  return `No booking: ${explained}.`;
+}
+
 export function EndOfDay({
   state,
   log,
@@ -41,6 +73,7 @@ export function EndOfDay({
     undefined
   );
   const topPersona = guestById(topStay?.personaId);
+  const noStays = (homeLog?.results ?? []).filter((r) => r.status !== 'success');
 
   return (
     <Page maxW="md:max-w-5xl">
@@ -72,10 +105,10 @@ export function EndOfDay({
               </div>
               <div className="rounded-lg bg-light-surface-container-low p-gutter-sm md:p-gutter-md text-center">
                 <div className="font-mono text-mono-md text-success tabular-nums">
-                  +{homeLog?.income ?? 0}
+                  +${homeLog?.income ?? 0}
                 </div>
                 <div className="font-body text-label-sm text-light-on-surface-variant">
-                  Coins earned
+                  Earned
                 </div>
               </div>
               <div className="rounded-lg bg-light-surface-container-low p-gutter-sm md:p-gutter-md text-center">
@@ -112,12 +145,41 @@ export function EndOfDay({
                 </div>
               </div>
             )}
+            {noStays.length > 0 && (
+              <div className="flex flex-col gap-gutter-sm">
+                <h3 className="font-body text-label-lg text-light-on-surface-variant">
+                  Guests who didn't stay, and why
+                </h3>
+                {noStays.map((r, i) => {
+                  const persona = guestById(r.personaId);
+                  return (
+                    <div
+                      key={i}
+                      className="flex items-start gap-gutter-sm rounded-lg bg-light-surface-container-low p-gutter-md"
+                    >
+                      <Icon name="door_front" className="text-body-md text-light-on-surface-variant mt-gutter-xs" />
+                      <div className="min-w-0">
+                        <span className="font-body text-label-sm text-light-on-surface">
+                          {persona ? persona.name : CONFIG.segments[r.guestSegment].label}
+                        </span>
+                        <p className="font-body text-body-sm text-light-on-surface-variant text-pretty">
+                          {explainNoStay(r, home.rate)}
+                        </p>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
             <div className="flex items-center justify-between px-gutter-xs">
-              <span className="font-body text-body-sm text-light-on-surface-variant">
-                Spent {log.spend - (homeLog?.upkeep ?? 0)} · upkeep {homeLog?.upkeep ?? 0}
+              <span className="font-mono text-mono-sm text-light-on-surface tabular-nums">
+                Spent ${log.spend - (homeLog?.upkeep ?? 0)} · upkeep ${homeLog?.upkeep ?? 0}
+                {(homeLog?.refusedFame ?? 0) < 0
+                  ? ` · ${-homeLog!.refusedFame!} fame lost to refusals`
+                  : ''}
               </span>
               <span className="font-mono text-mono-sm text-light-on-surface tabular-nums">
-                Pot {log.potAfter}
+                Pot ${log.potAfter}
               </span>
             </div>
           </section>

@@ -110,10 +110,12 @@ export default function App() {
   );
 
   function freshPending(s: GameState | null): Pending {
-    if (!s) return { rate: 0, actions: new Set(), challengeChoices: {} };
+    if (!s) return { rate: 0, actions: new Set(), declined: new Set(), challengeChoices: {} };
+    // Suggestions are shown as hints only — the player opts in to every expense.
     return {
       rate: s.homes[0].rate,
-      actions: new Set(previewDay(s, GAME_CONFIG).suggestions),
+      actions: new Set(),
+      declined: new Set(),
       challengeChoices: {},
     };
   }
@@ -250,6 +252,7 @@ export default function App() {
             .filter((id) => canPerformAction(CONFIG, home, id).ok)
             .map((id) => ({ id, stat: 'cleanliness' as const })),
           welcome: true,
+          declinedGuestIds: [...pending.declined],
           challengeResponses: Object.fromEntries(
             (state.challenges.filter((c) => !c.resolved) ?? [])
               .filter((ch) => pending.challengeChoices[ch.id])
@@ -304,6 +307,15 @@ export default function App() {
           preview={preview}
           houseImage={houseImage}
           houseTitle={houseTitle}
+          declined={pending.declined}
+          onToggleDecline={(id) =>
+            setPending((p) => {
+              const declined = new Set(p.declined);
+              if (declined.has(id)) declined.delete(id);
+              else declined.add(id);
+              return { ...p, declined };
+            })
+          }
           onBack={() => setView('overview')}
           onManage={() => setView('manage')}
           onEndDay={endDay}

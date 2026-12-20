@@ -28,7 +28,13 @@ function factorChips(breakdown: ReviewBreakdown): { label: string; positive: boo
     .sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))
     .slice(0, 2)
     .map(([key, v]) => ({
-      label: `${v >= 0 ? '+' : '-'}${key === 'priceValue' ? 'Price' : key[0].toUpperCase() + key.slice(1)}`,
+      label: `${v >= 0 ? '+' : '-'}${
+        key === 'priceValue'
+          ? 'Price'
+          : key === 'amenities'
+            ? 'Things to do'
+            : key[0].toUpperCase() + key.slice(1)
+      }`,
       positive: v >= 0,
     }));
 }
@@ -95,7 +101,7 @@ export function Reviews({
             <div className="flex items-center gap-gutter-xs mt-gutter-xs">
               <Icon name="savings" className="text-success text-xl" />
               <span className="font-mono text-mono-md text-success tabular-nums">
-                +{lastStayCoins}
+                +${lastStayCoins}
               </span>
             </div>
           </div>

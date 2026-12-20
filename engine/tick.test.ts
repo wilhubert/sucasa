@@ -3,7 +3,7 @@ import { CONFIG } from './config';
 import type { GameConfig } from './config';
 import type { GameState, HomeDecisions, UpgradeStat } from './types';
 import { createGame, playDay, previewDay } from './tick';
-import { generateArrivals, eventForDay } from './guests';
+import { generateArrivals, eventForDay, previewArrivals } from './guests';
 import { actionCost, applyActionEffects, canPerformAction, suggestedActions } from './actions';
 import { hospitalityInfo, xpForStay } from './hospitality';
 import { resolveChallenge } from './challenges';
@@ -267,5 +267,58 @@ describe('guest generation (5.3)', () => {
     const s = newGame(314);
     expect(generateArrivals(cfg, 314, 1, s.homes[0])).toEqual(generateArrivals(cfg, 314, 1, s.homes[0]));
     expect(generateArrivals(cfg, 314, 1, s.homes[0])).not.toEqual(generateArrivals(cfg, 314, 2, s.homes[0]));
+  });
+});
+
+describe('turning guests away (per-arrival refusal)', () => {
+  it('declined arrivals never stay; the rest of the day is untouched', () => {
+    const base = playDay(newGame(77), welcome, cfg);
+    const baseStays = base.log.homes[0].results.filter((r) => r.status === 'success').length;
+    expect(baseStays).toBeGreaterThan(0); // seed 77 books someone on day 1
+
+    const arrivals = generateArrivals(cfg, 77, 1, newGame(77).homes[0]);
+    const allDeclined: HomeDecisions[] = [
+      { ...welcome[0], declinedGuestIds: arrivals.map((a) => a.id) },
+    ];
+    const played = playDay(newGame(77), allDeclined, cfg);
+    expect(played.log.homes[0].results).toEqual([]);
+    expect(played.state.homes[0].totalStays).toBe(0);
+    expect(played.log.homes[0].income).toBe(0);
+  });
+
+  it('declining one guest leaves the others bookable', () => {
+    const arrivals = generateArrivals(cfg, 77, 1, newGame(77).homes[0]);
+    const oneDeclined: HomeDecisions[] = [{ ...welcome[0], declinedGuestIds: [arrivals[0].id] }];
+    const a = playDay(newGame(77), oneDeclined, cfg);
+    const b = playDay(newGame(77), oneDeclined, cfg);
+    expect(a.state).toEqual(b.state); // deterministic with refusals
+    const stays = a.log.homes[0].results.filter((r) => r.status === 'success').length;
+    const base = playDay(newGame(77), welcome, cfg);
+    const baseStays = base.log.homes[0].results.filter((r) => r.status === 'success').length;
+    expect(stays).toBeLessThanOrEqual(baseStays);
+  });
+
+  it('charges fame for each turned-away guest who would have booked', () => {
+    const home = newGame(77).homes[0];
+    const previews = previewArrivals(cfg, 77, 1, home);
+    const wouldBook = previews.filter((p) => p.fits).length;
+    expect(wouldBook).toBeGreaterThan(0); // seed 77 has at least one eager guest
+
+    const allDeclined: HomeDecisions[] = [
+      { ...welcome[0], declinedGuestIds: previews.map((p) => p.id) },
+    ];
+    const played = playDay(newGame(77), allDeclined, cfg);
+    // Initial fame 20, no stays (so no wear), one penalty per would-be booking.
+    expect(played.state.homes[0].fame).toBe(20 + wouldBook * cfg.refusal.famePenalty);
+    expect(played.log.homes[0].refusedFame).toBe(wouldBook * cfg.refusal.famePenalty);
+  });
+
+  it('refusing guests who could not have booked costs nothing', () => {
+    const s = newGame(77);
+    s.homes[0].cleanliness = 0; // nobody passes the cleanliness gates
+    const ids = generateArrivals(cfg, 77, 1, s.homes[0]).map((a) => a.id);
+    const played = playDay(s, [{ ...welcome[0], declinedGuestIds: ids }], cfg);
+    expect(played.state.homes[0].fame).toBe(20);
+    expect(played.log.homes[0].refusedFame).toBe(0);
   });
 });

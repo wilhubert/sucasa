@@ -131,6 +131,8 @@ export interface HomeDayLog {
   results: StayResult[];
   income: number;
   upkeep: number;
+  /** Fame lost to turned-away guests who would have booked (negative or 0). */
+  refusedFame?: number;
 }
 
 export interface DayLog {
@@ -185,6 +187,8 @@ export interface HomeDecisions {
   actions: { id: ActionId; stat?: UpgradeStat }[];
   /** Whether the member welcomed guests today (false = deliberately closed). */
   welcome: boolean;
+  /** Arrival ids the member turned away; those guests book elsewhere. */
+  declinedGuestIds?: string[];
   /** Explicit responses to open challenges; unanswered ones resolve by default. */
   challengeResponses: Partial<Record<ChallengeId, ChallengeResponse>>;
 }

@@ -258,6 +258,15 @@ export interface GameConfig {
     wearMultiplier: number; // [placeholder]
   };
 
+  refusal: {
+    /**
+     * Fame lost for each turned-away guest who would have booked that day.
+     * Word-of-mouth: recoverable via Promote (+15 fame), converted ~$2.3/fame.
+     * Refusing a guest who could not have booked anyway costs nothing.
+     */
+    famePenalty: number; // [placeholder]
+  };
+
   heritageUnlock: {
     hospitalityLevel: number; // [spec ~5]; [decision needed: level only or level + saved amount]
     savedAmount: number | null; // null = level only (default until the owner decides)
@@ -594,6 +603,12 @@ export const CONFIG: GameConfig = {
   sitter: {
     arrivalChance: 0.5,
     wearMultiplier: 0.5,
+  },
+
+  // [placeholder, v0.4] Mirrors the fame wear of one stay; only charged for
+  // guests who would actually have booked.
+  refusal: {
+    famePenalty: -5,
   },
 
   heritageUnlock: {

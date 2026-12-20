@@ -192,7 +192,7 @@ export function ChooseGuesthouse({
             ))}
           </div>
           <span className="font-mono text-mono-sm text-light-tertiary tabular-nums">
-            Noise {CONFIG.locations[feel].noise}/10 · Amenities {CONFIG.locations[feel].amenities}
+            Noise {CONFIG.locations[feel].noise}/10 · Things to do {CONFIG.locations[feel].amenities}/10
             /10
           </span>
         </Card>

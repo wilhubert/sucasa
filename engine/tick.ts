@@ -16,7 +16,7 @@ import type {
 } from './types';
 import { clampAmenities, clampFame, clampNoise, clampStat, createHome } from './homes';
 import { eventForDay, generateArrivals, previewArrivals } from './guests';
-import { attemptStay } from './hosting';
+import { attemptStay, guestBlockers } from './hosting';
 import { ratingOf } from './reviews';
 import { actionCost, applyActionEffects, canPerformAction, suggestedActions } from './actions';
 import {
@@ -153,10 +153,13 @@ export function playDay(
     home.noise = clampNoise(cfg, home.noise);
     home.amenities = clampAmenities(cfg, home.amenities);
 
-    // Candidates: all arrivals for active members who welcomed guests;
-    // sitter homes only sometimes get a guest, auto-hosted at the standing rate.
+    // Active members walk every arrival in booking order: turned-away guests
+    // never take a slot (someone else may book in their place), but turning
+    // away a guest who would have booked costs word-of-mouth fame. Sitter
+    // homes only sometimes get a guest, auto-hosted at the standing rate.
     const arrivals = generateArrivals(cfg, s.seed, day, home);
     const sitterRng = rngFor(s.seed, 'sitter', day, home.id);
+    const declined = new Set(decision?.declinedGuestIds ?? []);
     const candidates =
       mode === 'active' && decision?.welcome
         ? [...arrivals].sort((a, b) => b.effectiveBudget - a.effectiveBudget)
@@ -167,11 +170,27 @@ export function playDay(
     const results: StayResult[] = [];
     let income = 0;
     let staysToday = 0;
+    let refusedFame = 0;
     // Capacity: the group's base plus purchased growth slots (rooms / sites /
     // restoration projects), which are themselves gated by home level.
     const capacity = group.maxStaysPerDay + home.rooms;
 
     for (const guest of candidates) {
+      if (declined.has(guest.id)) {
+        // Would this guest have stayed? Same gates and price/capacity rules
+        // as a real booking; if so, the refusal costs fame.
+        const blockers = guestBlockers(cfg, home, guest.segment, eventId, guest.personaId);
+        const wouldBook =
+          staysToday < capacity &&
+          (staysToday === 0 || home.rate <= cfg.hosting.bargainRatio * guest.effectiveBudget) &&
+          blockers.length === 0 &&
+          home.rate <= guest.effectiveBudget;
+        if (wouldBook) {
+          home.fame = clampFame(cfg, home.fame + cfg.refusal.famePenalty);
+          refusedFame += cfg.refusal.famePenalty;
+        }
+        continue;
+      }
       if (staysToday >= capacity) break;
       if (staysToday >= 1 && home.rate > cfg.hosting.bargainRatio * guest.effectiveBudget) {
         continue; // second stay of the day only at a bargain price (spec 5.5)
@@ -205,7 +224,7 @@ export function playDay(
     const upkeep = Math.min(s.pot, group.upkeepPerDay);
     if (upkeep > 0) spendTotal += spend(s, upkeep, day, `Upkeep (${group.label})`);
 
-    homeLogs.push({ homeId: home.id, mode, results, income, upkeep });
+    homeLogs.push({ homeId: home.id, mode, results, income, upkeep, refusedFame });
   }
 
   s.hospitalityXp += hospitalityXpGained;
