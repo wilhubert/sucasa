@@ -1,7 +1,6 @@
-// Text-only solo prototype (build-order step 1), styled to follow the ten
-// wireframe screens: A/B/C onboarding wizard, tabbed daily flow
-// (Overview / Guesthouse / Reviews / Manage), End-of-day overlay, and the
-// wireframe D first-day guided steps.
+// Text-only solo prototype (build-order step 1), built on the wireframe
+// stylesheet: A/B/C onboarding screens, a tabbed daily shell for screens 1-4,
+// the End-of-day overlay (screen 5), and the wireframe D first-day steps.
 
 import { useEffect, useMemo, useState } from 'react';
 import { CONFIG } from '../engine/config';
@@ -39,10 +38,10 @@ export default function App() {
     );
   }
 
-  return <Game state={state} setState={(s) => setState(s)} />;
+  return <Game state={state} setState={setState} />;
 }
 
-// --- Game shell --------------------------------------------------------------
+// --- Game shell (screens 1-5) ----------------------------------------------
 
 function Game({ state, setState }: { state: GameState; setState: (s: GameState | null) => void }) {
   const home = state.homes[0];
@@ -100,6 +99,13 @@ function Game({ state, setState }: { state: GameState; setState: (s: GameState |
     setState(s);
   };
 
+  const restart = () => {
+    if (confirm('Start over? Your current guesthouse will be deleted.')) {
+      clearGame();
+      setState(null);
+    }
+  };
+
   const firstDay = {
     priceSet: pending.rate !== CONFIG.home.initial.rate,
     welcomed: state.log.length > 0,
@@ -107,28 +113,17 @@ function Game({ state, setState }: { state: GameState; setState: (s: GameState |
   };
 
   return (
-    <div className="app">
-      <header className="topbar">
-        <div>
-          <h1>{state.groupName}</h1>
-          <p className="muted small">
-            Day {preview.day} · Season {state.season.index} · Pot {state.pot} coins
-          </p>
+    <div className="screen daily">
+      <header className="top">
+        <h1>{state.groupName}</h1>
+        <div className="row">
+          <span className="chip">Day {preview.day}</span>
+          <span className="chip">Season {state.season.index}</span>
+          <span className="chip">{state.pot} coins</span>
         </div>
-        <button
-          className="link danger"
-          onClick={() => {
-            if (confirm('Start over? Your current guesthouse will be deleted.')) {
-              clearGame();
-              setState(null);
-            }
-          }}
-        >
-          New game
-        </button>
       </header>
 
-      {tab === 'overview' && <Overview state={state} onGoTab={(t) => setTab(t)} />}
+      {tab === 'overview' && <Overview state={state} onGoTab={(t) => setTab(t)} onRestart={restart} />}
       {tab === 'guesthouse' && (
         <Guesthouse
           state={state}
@@ -141,32 +136,27 @@ function Game({ state, setState }: { state: GameState; setState: (s: GameState |
       {tab === 'reviews' && <Reviews state={state} />}
       {tab === 'manage' && <Manage state={state} preview={preview} pending={pending} setPending={setPending} />}
 
-      <nav className="tabbar">
+      <nav className="tabs push">
         {([
           ['overview', 'Overview'],
           ['guesthouse', 'Guesthouse'],
           ['reviews', 'Reviews'],
           ['manage', 'Manage'],
         ] as [Tab, string][]).map(([id, label]) => (
-          <button key={id} className={tab === id ? 'tab active' : 'tab'} onClick={() => setTab(id)}>
+          <button key={id} className={tab === id ? 'chip on' : 'chip'} onClick={() => setTab(id)}>
             {label}
           </button>
         ))}
       </nav>
 
       {endOfDayLog && (
-        <EndOfDay
-          state={state}
-          log={endOfDayLog}
-          onSendPostcard={sendPostcard}
-          onClose={() => setEndOfDayLog(null)}
-        />
+        <EndOfDay state={state} log={endOfDayLog} onSendPostcard={sendPostcard} onClose={() => setEndOfDayLog(null)} />
       )}
     </div>
   );
 }
 
-// --- Onboarding wizard: wireframes A (join), B (location), C (guesthouse) ----
+// --- Onboarding screens: wireframes A (join), B (location), C (guesthouse) ---
 
 function Wizard({
   onCreate,
@@ -182,87 +172,108 @@ function Wizard({
   const heritageLevel = CONFIG.heritageUnlock.hospitalityLevel;
 
   return (
-    <div className="app">
-      <ol className="wizard-steps">
-        <li className={step === 'a' ? 'active' : 'done'}>1. Join</li>
-        <li className={step === 'b' ? 'active' : ''}>2. Area</li>
-        <li className={step === 'c' ? 'active' : ''}>3. Guesthouse</li>
-      </ol>
+    <div className="screen">
+      <header className="top">
+        <h1>{step === 'a' ? 'Join the group' : step === 'b' ? 'Pick your area' : 'Choose your guesthouse'}</h1>
+        <span className="chip on">
+          {step === 'a' ? 'Step 1' : step === 'b' ? 'Step 2' : 'Step 3'} of 3
+        </span>
+      </header>
 
       {step === 'a' && (
-        <section className="card">
-          <h1>Join the group</h1>
-          <p className="muted small">No account, no password. Your game saves itself in this browser.</p>
-          <label>
-            Network name
-            <input
-              value={groupName}
-              onChange={(e) => setGroupName(e.target.value)}
-              placeholder="e.g. The Landing Places"
-              autoFocus
-            />
-          </label>
-          <button className="primary" onClick={() => setStep('b')}>
+        <>
+          <section className="card col me">
+            <h2>Join the group</h2>
+            <p className="m" style={{ margin: 0 }}>
+              No account, no password. Your game saves itself in this browser and returning players continue where they
+              left off.
+            </p>
+            <label>
+              Network name
+              <input
+                type="text"
+                value={groupName}
+                onChange={(e) => setGroupName(e.target.value)}
+                placeholder="e.g. The Landing Places"
+                autoFocus
+              />
+            </label>
+          </section>
+          <button className="pri wide push" onClick={() => setStep('b')}>
             Next: pick your area
           </button>
-        </section>
+        </>
       )}
 
       {step === 'b' && (
-        <section className="card">
-          <h1>Pick your area</h1>
-          <p className="muted small">
-            In the full game this comes from your real location and open map data. For the prototype, choose a feel.
-          </p>
+        <>
+          <section className="card col">
+            <h2>Where do you live?</h2>
+            <p className="m" style={{ margin: 0 }}>
+              In the full game this comes from your real location and open map data. For the prototype, choose a feel.
+            </p>
+          </section>
           {LOCATION_IDS.map((lid) => {
             const loc = CONFIG.locations[lid];
             return (
               <button
                 key={lid}
-                className={location === lid ? 'choice selected' : 'choice'}
+                className={location === lid ? 'card me' : 'card'}
                 onClick={() => setLocation(lid)}
               >
-                <strong>{loc.label}</strong>
-                <span className="muted small">
-                  {' '}
-                  noise {loc.noise}/10 · amenities {loc.amenities}/10
-                </span>
+                <div className="ph">Map</div>
+                <div className="grow">
+                  <b>{loc.label}</b>
+                  <span className="m">
+                    noise {loc.noise}/10 · amenities {loc.amenities}/10
+                  </span>
+                </div>
+                {location === lid && <span className="chip on">Selected</span>}
               </button>
             );
           })}
-          <div className="row">
+          <div className="row push">
             <button onClick={() => setStep('a')}>Back</button>
-            <button className="primary" onClick={() => setStep('c')}>
-              Next: choose your guesthouse
+            <button className="pri fill" onClick={() => setStep('c')}>
+              Next
             </button>
           </div>
-        </section>
+        </>
       )}
 
       {step === 'c' && (
-        <section className="card">
-          <h1>Choose your guesthouse</h1>
+        <>
           {GROUP_IDS.map((gid) => {
             const g = CONFIG.groups[gid];
             const locked = gid === 'heritage';
+            if (locked) {
+              return (
+                <section className="card dashed" key={gid}>
+                  <div className="ph">Locked</div>
+                  <div className="grow">
+                    <b>{g.label}</b>
+                    <span className="m">
+                      Manor wing, castle, riad — unlocks at Hospitality level {heritageLevel}.
+                    </span>
+                  </div>
+                </section>
+              );
+            }
             return (
               <button
                 key={gid}
-                className={group === gid ? 'choice selected' : 'choice'}
-                disabled={locked}
+                className={group === gid ? 'card me lg' : 'card lg'}
                 onClick={() => {
                   setGroup(gid);
                   setAccommodation(g.accommodations[0].id);
                 }}
               >
-                <strong>{g.label}</strong>
-                <span className="muted small"> — {g.accommodations.map((a) => a.label).join(', ')}</span>
-                {locked && (
-                  <span className="muted small">
-                    <br />
-                    Unlocks at Hospitality level {heritageLevel}. Starts as one restored wing.
-                  </span>
-                )}
+                <div className="ph">{g.label}</div>
+                <div className="grow">
+                  <b>{g.label}</b>
+                  <span className="m">{g.accommodations.map((a) => a.label).join(', ')}</span>
+                </div>
+                {group === gid && <span className="chip on">Selected</span>}
               </button>
             );
           })}
@@ -277,22 +288,23 @@ function Wizard({
             </select>
           </label>
           <details>
-            <summary className="muted small">Advanced: game seed</summary>
+            <summary className="m">Advanced: game seed</summary>
             <input type="number" value={seed} onChange={(e) => setSeed(Number(e.target.value))} />
           </details>
-          <div className="row">
+          <div className="row push">
             <button onClick={() => setStep('b')}>Back</button>
             <button
-              className="primary"
+              className="pri fill"
               onClick={() => onCreate({ groupName, group, accommodation, location, seed })}
             >
               Open your guesthouse
             </button>
           </div>
-          <p className="muted small">
-            Starting pot: {CONFIG.economy.startingPot - CONFIG.economy.homeCost} coins (the {CONFIG.economy.homeCost}-coin build cost is already paid).
-          </p>
-        </section>
+          <span className="m">
+            Starting pot: {CONFIG.economy.startingPot - CONFIG.economy.homeCost} coins (the{' '}
+            {CONFIG.economy.homeCost}-coin build cost is already paid).
+          </span>
+        </>
       )}
     </div>
   );

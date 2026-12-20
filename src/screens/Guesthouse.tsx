@@ -5,8 +5,7 @@
 import { CONFIG } from '../../engine/config';
 import type { DayPreview, EventId, GameState } from '../../engine/types';
 import { eventForDay } from '../../engine/guests';
-import { Scene } from '../components/Scene';
-import { Bar } from '../components/bits';
+import { Bar, Ph } from '../components/bits';
 import { eventDescription } from './shared';
 
 export function Guesthouse({
@@ -25,13 +24,13 @@ export function Guesthouse({
   const home = state.homes[0];
   const nextDays: number[] = [preview.day + 1, preview.day + 2, preview.day + 3];
   const showFirstDay = state.log.length === 0;
+  const eventId = preview.eventId as EventId;
 
   return (
-    <div className="screen">
+    <>
       {showFirstDay && (
-        <section className="card firstday">
+        <section className="card col me">
           <h2>Your first day</h2>
-          <p className="muted small">Three small steps to open the doors.</p>
           <ol className="steps">
             <li className={firstDay.priceSet ? 'done' : ''}>Set a friendly first price (in Manage)</li>
             <li className={firstDay.welcomed ? 'done' : ''}>Welcome your first guest</li>
@@ -40,64 +39,61 @@ export function Guesthouse({
         </section>
       )}
 
-      <section className="card">
-        <Scene group={home.group} />
-        <h2>
-          {CONFIG.groups[home.group].accommodations.find((a) => a.id === home.accommodation)?.label} ·{' '}
-          {CONFIG.locations[home.location].label}
-        </h2>
-        <p className="muted small">Nightly rate {home.rate} coins · level {home.level} · {home.totalStays} stays so far</p>
+      <Ph label="House scene" height={150} />
+
+      <section className="card col me">
+        <h2>Today</h2>
+        <div className="sp">
+          <b>{CONFIG.events[eventId].label}</b>
+          <span className="m">{eventDescription(eventId, CONFIG)}</span>
+        </div>
+        <h2>Arriving guests</h2>
+        {preview.arrivals.length === 0 && <p className="m" style={{ margin: 0 }}>Nobody is arriving today.</p>}
+        {preview.arrivals.map((a) => (
+          <div className="sp" key={a.id}>
+            <span>{CONFIG.segments[a.segment].label}</span>
+            <span className="m">up to {Math.round(a.effectiveBudget)} coins</span>
+            {a.fits ? (
+              <span className="tag ok">fits at {home.rate}</span>
+            ) : (
+              <span className="tag bad">
+                {a.blockers.length > 0 ? a.blockers.join('; ') : 'too pricey for them'}
+              </span>
+            )}
+          </div>
+        ))}
       </section>
 
-      <section className="card">
-        <h3>Today: {CONFIG.events[preview.eventId as EventId].label}</h3>
-        <p className="muted small">{eventDescription(preview.eventId as EventId, CONFIG)}</p>
-
-        <h3>Arriving guests</h3>
-        {preview.arrivals.length === 0 && <p className="muted small">Nobody is arriving today.</p>}
-        <ul className="arrivals">
-          {preview.arrivals.map((a) => (
-            <li key={a.id} className={a.fits ? 'arrival fits' : 'arrival'}>
-              <span className="arrival-segment">{CONFIG.segments[a.segment].label}</span>
-              <span className="muted">up to {Math.round(a.effectiveBudget)} coins</span>
-              {a.fits ? (
-                <span className="tag ok">fits at {home.rate}</span>
-              ) : (
-                <span className="tag bad">{a.blockers.length > 0 ? a.blockers.join('; ') : 'too pricey for them'}</span>
-              )}
-            </li>
-          ))}
-        </ul>
-
-        <h3>Forecast</h3>
-        <ul className="forecast">
+      <section className="card col">
+        <h2>Forecast</h2>
+        <ul style={{ paddingLeft: 0, listStyle: 'none', margin: 0 }}>
           <li>
-            <strong>Today</strong> <span className="muted">{CONFIG.events[preview.eventId as EventId].label} — {eventDescription(preview.eventId as EventId, CONFIG)}</span>
+            <b>Today</b> <span className="m">{CONFIG.events[eventId].label}</span>
           </li>
           {nextDays.map((d) => {
             const ev = eventForDay(CONFIG, state.seed, d);
             return (
               <li key={d}>
-                <strong>In {d - state.day} days</strong>{' '}
-                <span className="muted">
-                  {CONFIG.events[ev].label} — {eventDescription(ev, CONFIG)}
-                </span>
+                <b>In {d - state.day} days</b> <span className="m">{CONFIG.events[ev].label}</span>
               </li>
             );
           })}
         </ul>
+        <span className="m">Events explain their effect when they arrive; they are never a penalty for you alone.</span>
+      </section>
 
-        <h3>Town situation</h3>
+      <section className="card col">
+        <h2>Town situation</h2>
         <Bar label="Noise" value={home.noise} max={10} />
         <Bar label="Amenities" value={home.amenities} max={10} />
-
-        <div className="row endday-buttons">
-          <button className="primary" onClick={onEndDay}>
-            Welcome guests and end the day
-          </button>
-          <button onClick={onGoManage}>Manage</button>
-        </div>
       </section>
-    </div>
+
+      <div className="row">
+        <button className="pri fill" onClick={onEndDay}>
+          Welcome guests and end the day
+        </button>
+        <button onClick={onGoManage}>Manage</button>
+      </div>
+    </>
   );
 }

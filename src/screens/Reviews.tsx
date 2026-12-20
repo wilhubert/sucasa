@@ -18,32 +18,35 @@ export function Reviews({ state }: { state: GameState }) {
   );
 
   return (
-    <div className="screen">
-      <section className="card">
-        <h2>Reviews</h2>
-        <p>
-          {rating === null ? (
-            <em className="muted">Your rating appears after your first guest. New for now.</em>
-          ) : (
-            <>
-              <Stars value={rating} /> <strong>{rating.toFixed(2)}</strong> <span className="muted small">(average of the last {CONFIG.review.ratingWindow} reviews)</span>
-            </>
-          )}
-        </p>
-        {stays.length === 0 && <p className="muted small">No reviews yet.</p>}
-        {[...stays].reverse().map((s, i) => (
-          <article className="review" key={`${s.day}-${i}`}>
-            <header className="review-head">
-              <Stars value={s.review.score} />
-              <span className="muted small">
-                Day {s.day} · {CONFIG.segments[s.review.guestSegment].label} · earned {s.income} coins
-              </span>
-            </header>
-            <p className="review-comment">“{s.review.comment}”</p>
-            <p className="muted small">Moved by: {topFactors(s.review.breakdown)}</p>
-          </article>
-        ))}
+    <>
+      <section className="card col me">
+        <h2>Your rating</h2>
+        {rating === null ? (
+          <span className="m">Your rating appears after your first guest. New for now.</span>
+        ) : (
+          <>
+            <div className="sp">
+              <Stars value={rating} />
+              <b>{rating.toFixed(2)}</b>
+            </div>
+            <span className="m">Average of the last {CONFIG.review.ratingWindow} reviews.</span>
+          </>
+        )}
       </section>
-    </div>
+
+      {stays.length === 0 && <p className="m">No reviews yet.</p>}
+      {[...stays].reverse().map((s, i) => (
+        <article className="card col" key={`${s.day}-${i}`}>
+          <div className="sp">
+            <Stars value={s.review.score} />
+            <span className="m">
+              Day {s.day} · {CONFIG.segments[s.review.guestSegment].label} · {s.income} coins
+            </span>
+          </div>
+          <p style={{ margin: 0 }}>“{s.review.comment}”</p>
+          <span className="m">Moved by: {topFactors(s.review.breakdown)}</span>
+        </article>
+      ))}
+    </>
   );
 }

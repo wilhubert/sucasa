@@ -32,14 +32,13 @@ export function Manage({
   };
 
   return (
-    <div className="screen">
-      <section className="card">
-        <h2>Manage and grow</h2>
-        <p>
-          Shared pot: <strong>{state.pot} coins</strong>
-        </p>
+    <>
+      <section className="card col me">
+        <h2>Shared pot</h2>
+        <b>{state.pot} coins</b>
+        <span className="m">Selected actions and challenge costs are paid when the day ends.</span>
 
-        <h3>Nightly rate</h3>
+        <h2>Nightly rate</h2>
         <div className="slider-row">
           <input
             type="range"
@@ -50,17 +49,17 @@ export function Manage({
           />
           <input
             type="number"
-            className="rate-input"
             value={pending.rate}
             onChange={(e) => setPending({ ...pending, rate: Math.max(0, Number(e.target.value)) })}
           />
         </div>
-        <p className="muted small">
-          Guests today expect around {preview.priceHint.min}–{preview.priceHint.max} coins. Sweet spot: about {preview.priceHint.sweet}. Too low looks suspicious; too high sends them away.
-        </p>
+        <span className="m">
+          Guests today expect around {preview.priceHint.min}–{preview.priceHint.max} coins. Sweet spot: about{' '}
+          {preview.priceHint.sweet}. Too low looks suspicious; too high sends them away.
+        </span>
 
-        <h3>Suggested actions</h3>
-        <div className="actions">
+        <h2>Suggested actions</h2>
+        <div className="row">
           {preview.suggestions.map((id) => (
             <ActionChip
               key={id}
@@ -75,7 +74,7 @@ export function Manage({
           {showMore ? 'Hide more actions' : 'More actions'}
         </button>
         {showMore && (
-          <div className="actions">
+          <div className="row">
             {ALL_ACTIONS.filter((id) => !preview.suggestions.includes(id)).map((id) => (
               <ActionChip
                 key={id}
@@ -87,12 +86,11 @@ export function Manage({
             ))}
           </div>
         )}
-        <p className="muted small">Selected actions are paid from the pot when you end the day.</p>
       </section>
 
       {preview.challenges.length > 0 && (
-        <section className="card">
-          <h3>Crew challenge</h3>
+        <section className="card col me">
+          <h2>Crew challenge</h2>
           {preview.challenges.map((ch) => (
             <ChallengeBlock
               key={ch.id}
@@ -103,13 +101,13 @@ export function Manage({
               }
             />
           ))}
-          <p className="muted small">
+          <span className="m">
             Unanswered challenges resolve with the group default ({CONFIG.challenges.defaultResponse}) after{' '}
             {CONFIG.challenges.windowDays} days.
-          </p>
+          </span>
         </section>
       )}
-    </div>
+    </>
   );
 }
 
@@ -127,7 +125,15 @@ function ActionChip({
   const def = CONFIG.actions[id];
   const cost = actionCost(CONFIG, id, home);
   const check = canPerformAction(CONFIG, home, id);
-  const stats = id === 'upgrade' ? null : (CONFIG.actions[id] as { cleanliness?: number; comfort?: number; fame?: number; noise?: number; amenities?: number });
+  const stats = id === 'upgrade'
+    ? null
+    : (CONFIG.actions[id] as {
+        cleanliness?: number;
+        comfort?: number;
+        fame?: number;
+        noise?: number;
+        amenities?: number;
+      });
   const effect =
     id === 'upgrade'
       ? `level +1, rate +${CONFIG.actions.upgrade.rateBonus}, one stat +${CONFIG.actions.upgrade.statBonus}`
@@ -142,13 +148,12 @@ function ActionChip({
           .join(', ');
   return (
     <button
-      className={selected ? 'chip selected' : 'chip'}
+      className={selected ? 'chip on' : 'chip'}
       disabled={!check.ok}
       onClick={onToggle}
       title={check.ok ? `${effect} — costs ${cost} coins` : check.reason ?? ''}
     >
-      {def.label}: {cost} coins <span className="muted">({effect})</span>
-      {!check.ok && <span className="bad"> — {check.reason}</span>}
+      {def.label} · {cost} coins
     </button>
   );
 }
@@ -164,12 +169,13 @@ function ChallengeBlock({
 }) {
   const def = CONFIG.challenges.table[challenge.type];
   return (
-    <div className="challenge">
-      <p>
-        <strong>{def.label}.</strong> Affects {def.affectsAllHomes ? 'the whole network' : 'your home'}.
-      </p>
+    <div>
+      <div className="sp">
+        <b>{def.label}</b>
+        <span className="m">affects {def.affectsAllHomes ? 'the whole network' : 'your home'}</span>
+      </div>
       {(['full', 'patch', 'ignore'] as ChallengeResponse[]).map((r) => (
-        <label key={r} className="option">
+        <label className="radio" key={r}>
           <input type="radio" name={challenge.id} checked={choice === r} onChange={() => onChoose(r)} />
           {r === 'full' && `Fix it fully — ${def.cost} coins for ${def.rewardCoins} coins${def.rewardRating ? ` and +${def.rewardRating} rating` : ''}`}
           {r === 'patch' && `Patch it — ${Math.round(def.cost * CONFIG.challenges.patchCostFactor)} coins for half the reward`}

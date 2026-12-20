@@ -1,11 +1,12 @@
-// Small shared visual pieces.
+// Small shared visual pieces, built on the wireframe stylesheet vocabulary
+// (.ph placeholders, .bar progress, .stars ratings).
 
 export function Stars({ value, max = 5 }: { value: number; max?: number }) {
   const full = Math.round(value);
   return (
     <span className="stars" aria-label={`${value.toFixed(1)} out of ${max} stars`}>
       {Array.from({ length: max }, (_, i) => (
-        <span key={i} className={i < full ? 'star full' : 'star'}>
+        <span key={i} className={i < full ? 'full' : ''}>
           {i < full ? '★' : '☆'}
         </span>
       ))}
@@ -16,19 +17,24 @@ export function Stars({ value, max = 5 }: { value: number; max?: number }) {
 export function Bar({ label, value, max, hint }: { label: string; value: number; max: number; hint?: string }) {
   const pct = Math.max(0, Math.min(100, (value / max) * 100));
   return (
-    <div className="bar">
-      <span className="bar-label">
+    <div className="barrow">
+      <span className="m">
         {label}
-        {hint ? <span className="muted"> {hint}</span> : null}
+        {hint ? ` ${hint}` : ''}
       </span>
-      <span className="bar-track">
-        <span className="bar-fill" style={{ width: `${pct}%` }} />
+      <span className="bar">
+        <i style={{ width: `${pct}%` }} />
       </span>
-      <span className="bar-value">{value}</span>
+      <span className="m bar-value">{value}</span>
     </div>
   );
 }
 
-export function formatCoins(n: number): string {
-  return `${Math.round(n)}`;
+/** Picture placeholder: swap for real illustration later (stylesheet section 8). */
+export function Ph({ label, height }: { label: string; height?: number }) {
+  return (
+    <div className="ph" style={height ? { height } : undefined}>
+      {label}
+    </div>
+  );
 }

@@ -36,7 +36,7 @@ The prototype saves to browser localStorage. "Start a new game" wipes it.
 | `engine/config.ts` | Every number from spec section 5, tagged `[spec]` or `[placeholder]`. Tuning means editing this file, nothing else. |
 | `engine/*.test.ts` | Unit tests, including guards that the spec numbers stay put. |
 | `sim/` | 60-day simulation: 4 hidden groups × careless/sensible/optimal players, plus a pricing-strategy dominance sweep. |
-| `src/` | Text-only React UI styled to follow the ten wireframe screens: A/B/C onboarding wizard, tabbed daily flow (Overview, Guesthouse, Reviews, Manage), End-of-day overlay with tomorrow teaser, first-day guided steps, and flat colored-shape scenes per hidden group. Still deliberately plain: if the loop is not fun as text, art will not fix it. |
+| `src/` | Text-only React UI styled with the wireframe stylesheet (greyscale + one accent, 390x844 frames): A/B/C onboarding screens, tabbed daily flow (Overview, Guesthouse, Reviews, Manage), End-of-day overlay with tomorrow teaser, first-day guided steps, dashed `.ph` picture placeholders where real illustration goes later. |
 | `docs/simulation-report.md` | Simulation findings, the v0.1 → v0.2 tuning rationale, and remaining balance issues. |
 
 ## Key results so far

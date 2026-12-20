@@ -26,54 +26,67 @@ export function EndOfDay({
   const [sent, setSent] = useState(false);
 
   const successes = homeLog?.results.filter((r) => r.status === 'success') ?? [];
+  const failures = homeLog?.results.filter((r) => r.status !== 'success') ?? [];
+  const tomorrowEventId = tomorrow.eventId as EventId;
 
   return (
     <div className="overlay" role="dialog" aria-label="End of day">
-      <div className="overlay-card">
+      <div className="card col me">
         <h2>Day {log.day} recap</h2>
-        {successes.length === 0 ? (
-          <p className="muted">No guests stayed today.</p>
-        ) : (
-          successes.map((r, i) => (
-            <p key={i}>
-              <strong>{CONFIG.segments[r.guestSegment].label}</strong> stayed for {r.income} coins
-              {r.review && (
-                <>
-                  {' '}
-                  — <Stars value={r.review.score} /> “{r.review.comment}”
-                </>
-              )}
-            </p>
-          ))
-        )}
-        {(homeLog?.results ?? []).some((r) => r.status !== 'success') && (
-          <p className="muted small">
-            {(homeLog?.results ?? [])
-              .filter((r) => r.status !== 'success')
-              .map((r, i) => (
-                <span key={i}>
-                  {CONFIG.segments[r.guestSegment].label}: {r.reason}.{' '}
-                </span>
-              ))}
-          </p>
-        )}
-        <p className="small">
-          Income {homeLog?.income ?? 0} · spent {log.spend} · pot now <strong>{log.potAfter} coins</strong>
-          {log.hospitalityXpGained > 0 ? ` · +${log.hospitalityXpGained} hospitality xp` : ''}
-        </p>
-        {log.challenges.map((c) => (
-          <p key={c.type} className="small">
-            Challenge {CONFIG.challenges.table[c.type].label}: answered with {c.response} ({c.cost} coins,{' '}
-            {c.rewardCoins > 0 ? `+${c.rewardCoins} coins` : `${c.rewardRating > 0 ? '+' : ''}${c.rewardRating} rating`}).
-          </p>
+        {successes.length === 0 && <p className="m" style={{ margin: 0 }}>No guests stayed today.</p>}
+        {successes.map((r, i) => (
+          <div key={i}>
+            <div className="sp">
+              <b>{CONFIG.segments[r.guestSegment].label}</b>
+              <span>{r.income} coins</span>
+            </div>
+            {r.review && (
+              <div className="sp">
+                <Stars value={r.review.score} />
+                <span className="m">“{r.review.comment}”</span>
+              </div>
+            )}
+          </div>
         ))}
-        {log.seasonEnded && (
-          <p className="season-note">The season finished — a scrapbook page was added to your keepsakes.</p>
+        {failures.length > 0 && (
+          <span className="m">
+            {failures.map((r, i) => (
+              <span key={i}>
+                {CONFIG.segments[r.guestSegment].label}: {r.reason}.{' '}
+              </span>
+            ))}
+          </span>
         )}
+        <div className="sp">
+          <span>Income</span>
+          <b>{homeLog?.income ?? 0}</b>
+        </div>
+        <div className="sp">
+          <span>Spent</span>
+          <b>{log.spend}</b>
+        </div>
+        <div className="sp">
+          <span>Pot now</span>
+          <b>{log.potAfter} coins</b>
+        </div>
+        {log.hospitalityXpGained > 0 && (
+          <div className="sp">
+            <span>Hospitality</span>
+            <b>+{log.hospitalityXpGained} xp</b>
+          </div>
+        )}
+        {log.challenges.map((c) => (
+          <span className="m" key={c.type}>
+            Challenge {CONFIG.challenges.table[c.type].label}: answered with {c.response} ({c.cost} coins,{' '}
+            {c.rewardCoins > 0 ? `+${c.rewardCoins} coins` : `${c.rewardRating > 0 ? '+' : ''}${c.rewardRating} rating`}
+            ).
+          </span>
+        ))}
+        {log.seasonEnded && <b>The season finished — a scrapbook page was added to your keepsakes.</b>}
 
-        <h3>Send a postcard</h3>
+        <h2>Send a postcard</h2>
         {sent ? (
-          <p className="muted small">Postcard sent. Thanks for sharing.</p>
+          <span className="m">Postcard sent. Thanks for sharing.</span>
         ) : (
           <>
             <textarea
@@ -93,24 +106,24 @@ export function EndOfDay({
               >
                 Send postcard
               </button>
-              <span className="muted small">Optional — never required.</span>
+              <span className="m">Optional — never required.</span>
             </div>
           </>
         )}
 
-        <h3>Tomorrow</h3>
-        <p className="small">
-          <strong>{CONFIG.events[tomorrow.eventId as EventId].label}</strong> —{' '}
-          {eventDescription(tomorrow.eventId as EventId, CONFIG)}
-        </p>
-        <p className="muted small">
+        <h2>Tomorrow</h2>
+        <div className="sp">
+          <b>{CONFIG.events[tomorrowEventId].label}</b>
+          <span className="m">{eventDescription(tomorrowEventId, CONFIG)}</span>
+        </div>
+        <span className="m">
           {tomorrow.arrivals.length > 0
             ? `Arriving: ${tomorrow.arrivals.map((a) => CONFIG.segments[a.segment].label.toLowerCase()).join(', ')}.`
             : 'A quiet day — nobody arriving yet.'}
-        </p>
-        <p className="muted small">Daily reminders arrive with the online version.</p>
+        </span>
+        <span className="m">Daily reminders arrive with the online version.</span>
 
-        <button className="primary" onClick={onClose}>
+        <button className="pri wide" onClick={onClose}>
           See you tomorrow
         </button>
       </div>
