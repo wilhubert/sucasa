@@ -282,7 +282,9 @@ label.check { flex-direction: row; align-items: center; gap: var(--sp-2); font-s
 /* Choice rows used as buttons (wireframes B and C). */
 button.card { width: 100%; text-align: left; }
 
-/* End of day overlay (wireframe 5 shown over the day). */
+/* End of day overlay (wireframe 5 shown over the day).
+   .card has no background in the wireframe stylesheet (it sits on the
+   screen's own --bg); floating cards need an opaque one. */
 .overlay {
   position: fixed;
   inset: 0;
@@ -293,4 +295,4 @@ button.card { width: 100%; text-align: left; }
   padding: var(--sp-3);
   z-index: 10;
 }
-.overlay .card { max-width: var(--screen-w); width: 100%; max-height: 90vh; overflow-y: auto; }
+.overlay .card { background: var(--bg); max-width: var(--screen-w); width: 100%; max-height: 90vh; overflow-y: auto; }
