@@ -1,68 +1,243 @@
-// Text-only solo prototype (build-order step 1), built on the wireframe
-// stylesheet: A/B/C onboarding screens, a tabbed daily shell for screens 1-4,
-// the End-of-day overlay (screen 5), and the wireframe D first-day steps.
+// SuCasa — responsive app shell. One state machine for the whole daily flow:
+// join → choose guesthouse → crew map (drop your spot) → first day →
+// overview / guesthouse / manage / reviews / crew map, with the end-of-day
+// recap after each played day. All screens share the engine's GameState.
 
 import { useEffect, useMemo, useState } from 'react';
 import { CONFIG } from '../engine/config';
-import type { DayLog, GameState, GroupId, LocationPresetId } from '../engine/types';
+import type { DayLog, GameState } from '../engine/types';
 import { previewDay, playDay } from '../engine/tick';
 import { canPerformAction } from '../engine/actions';
+import { clampAmenities, clampNoise } from '../engine/homes';
 import { clearGame, loadGame, newGame, saveGame } from './store';
-import { Overview } from './screens/Overview';
-import { Guesthouse } from './screens/Guesthouse';
-import { Reviews } from './screens/Reviews';
-import { Manage } from './screens/Manage';
-import { EndOfDay } from './screens/EndOfDay';
+import { GAME_CONFIG } from './data/guests';
 import type { Pending } from './screens/shared';
+import { DEFAULT_SPOT, IMAGES, type YourSpot } from './crew';
+import { Join } from './screens/Join';
+import { ChooseGuesthouse, type GuesthouseChoice } from './screens/ChooseGuesthouse';
+import { FirstDay } from './screens/FirstDay';
+import { Overview } from './screens/Overview';
+import { YourGuesthouse } from './screens/YourGuesthouse';
+import { Manage } from './screens/Manage';
+import { Reviews } from './screens/Reviews';
+import { CrewMap } from './screens/CrewMap';
+import { EndOfDay } from './screens/EndOfDay';
+import { WelcomeBack } from './screens/WelcomeBack';
 
-const GROUP_IDS: GroupId[] = ['exotic', 'pristine', 'cozy', 'heritage'];
-const LOCATION_IDS: LocationPresetId[] = ['oldTown', 'canalSide', 'stationArea', 'quietSuburb'];
+type View =
+  | 'join'
+  | 'choose'
+  | 'crewmap-onboard'
+  | 'firstday'
+  | 'welcomeback'
+  | 'overview'
+  | 'house'
+  | 'manage'
+  | 'reviews'
+  | 'crewmap'
+  | 'endofday';
 
-type Tab = 'overview' | 'guesthouse' | 'reviews' | 'manage';
+const NAME_KEY = 'sucasa-player-name-v1';
+const SPOT_KEY = 'sucasa-spot-v1';
+const GIFT_KEY = 'sucasa-gift-day-v1';
+
+const ACCOMMODATION_IMAGE: Record<string, string> = {
+  houseboat: IMAGES.houseboat,
+  treehouse: IMAGES.treehut,
+  windmill: IMAGES.treehut,
+  lighthouse: IMAGES.treehut,
+  apartment: IMAGES.loft,
+  cityHouse: IMAGES.loft,
+  loft: IMAGES.loft,
+  cottage: IMAGES.cottage,
+  cabin: IMAGES.cottage,
+  farmhouse: IMAGES.cottage,
+  chalet: IMAGES.cottage,
+  manorWing: IMAGES.manor,
+  castle: IMAGES.manor,
+  riad: IMAGES.manor,
+};
+
+function loadName(): string {
+  return localStorage.getItem(NAME_KEY) ?? '';
+}
+
+function loadSpot(): YourSpot {
+  try {
+    const raw = localStorage.getItem(SPOT_KEY);
+    if (raw) return JSON.parse(raw) as YourSpot;
+  } catch {
+    // fall through to default
+  }
+  return DEFAULT_SPOT;
+}
+
+function houseImageOf(state: GameState): string {
+  const home = state.homes[0];
+  return ACCOMMODATION_IMAGE[home.accommodation] ?? IMAGES.treehut;
+}
+
+function houseTitleOf(state: GameState): string {
+  const home = state.homes[0];
+  return (
+    CONFIG.groups[home.group].accommodations.find((a) => a.id === home.accommodation)?.label ??
+    'Guesthouse'
+  );
+}
 
 export default function App() {
   const [state, setState] = useState<GameState | null>(() => loadGame());
+  const [view, setView] = useState<View>(() => (loadGame() ? 'welcomeback' : 'join'));
+  const [playerName, setPlayerName] = useState(() => loadName() || 'Sam');
+  const [spot, setSpot] = useState<YourSpot>(() => loadSpot());
+  const [endOfDayLog, setEndOfDayLog] = useState<DayLog | null>(null);
 
   useEffect(() => {
     if (state) saveGame(state);
   }, [state]);
 
-  if (!state) {
+  useEffect(() => {
+    localStorage.setItem(SPOT_KEY, JSON.stringify(spot));
+  }, [spot]);
+
+  const preview = useMemo(
+    () => (state ? previewDay(state, GAME_CONFIG) : null),
+    [state]
+  );
+
+  const [pending, setPending] = useState<Pending>(() =>
+    freshPending(loadGame())
+  );
+
+  function freshPending(s: GameState | null): Pending {
+    if (!s) return { rate: 0, actions: new Set(), challengeChoices: {} };
+    return {
+      rate: s.homes[0].rate,
+      actions: new Set(previewDay(s, GAME_CONFIG).suggestions),
+      challengeChoices: {},
+    };
+  }
+
+  // Switch the neighborhood feel: update the home's location and re-apply
+  // the preset's noise/amenities so the engine stays consistent.
+  function setLocation(loc: GameState['homes'][number]['location']) {
+    if (!state) return;
+    const s = structuredClone(state);
+    const home = s.homes[0];
+    home.location = loc;
+    const group = CONFIG.groups[home.group];
+    home.noise = clampNoise(CONFIG, CONFIG.locations[loc].noise + group.inherentNoise);
+    home.amenities = clampAmenities(CONFIG, CONFIG.locations[loc].amenities);
+    setState(s);
+  }
+
+  // Decor with gameplay tags (pet bowls, late-night lanterns) lives in the
+  // guesthouse scene but affects who books: sync it into the home state.
+  function setDecorTags(tags: string[]) {
+    if (!state) return;
+    const current = state.homes[0].decorTags ?? [];
+    if (current.length === tags.length && tags.every((t) => current.includes(t))) return;
+    const s = structuredClone(state);
+    s.homes[0].decorTags = tags;
+    setState(s);
+  }
+
+  // A new day resets the player's not-yet-committed choices.
+  useEffect(() => {
+    if (state) setPending(freshPending(state));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state?.day]);
+
+  if (!state || !preview) {
     return (
-      <Wizard
-        onCreate={(opts) => {
-          clearGame();
-          setState(newGame(opts));
+      <>
+        {view === 'choose' ? (
+          <ChooseGuesthouse
+            cityLabel={spot.label}
+            onBack={() => setView('join')}
+            onChoose={(choice: GuesthouseChoice) => {
+              const fresh = newGame({
+                groupName: 'Porchlight Collective',
+                group: choice.group,
+                accommodation: choice.accommodation,
+                location: choice.location,
+                seed: Math.floor(Math.random() * 1_000_000),
+              });
+              setState(fresh);
+              setView('crewmap-onboard');
+            }}
+          />
+        ) : view === 'crewmap-onboard' && state ? null : (
+          <Join
+            hasSave={false}
+            onJoin={(name) => {
+              setPlayerName(name);
+              localStorage.setItem(NAME_KEY, name);
+              setView('choose');
+            }}
+            onContinue={() => setView('join')}
+          />
+        )}
+      </>
+    );
+  }
+
+  // Onboarding continues once the game state exists.
+  if (view === 'crewmap-onboard') {
+    return (
+      <CrewMap
+        mode="onboarding"
+        spot={spot}
+        setSpot={setSpot}
+        location={state.homes[0].location}
+        onSetLocation={setLocation}
+        playerName={playerName}
+        onPlace={() => setView('firstday')}
+        onBack={() => setView('choose')}
+      />
+    );
+  }
+
+  if (view === 'firstday') {
+    return (
+      <FirstDay
+        state={state}
+        preview={preview}
+        onDone={(rate) => {
+          const s = structuredClone(state);
+          s.homes[0].rate = rate;
+          setState(s);
+          setPending({ ...freshPending(s), rate });
+          setView('house');
         }}
       />
     );
   }
 
-  return <Game state={state} setState={setState} />;
-}
+  if (view === 'welcomeback') {
+    const giftDay = Number(localStorage.getItem(GIFT_KEY) ?? '-1');
+    return (
+      <WelcomeBack
+        state={state}
+        playerName={playerName}
+        houseTitle={houseTitleOf(state)}
+        houseImage={houseImageOf(state)}
+        onCollect={() => {
+          if (giftDay >= state.day) return;
+          const s = structuredClone(state);
+          s.pot += 50;
+          setState(s);
+          localStorage.setItem(GIFT_KEY, String(state.day));
+        }}
+        onContinue={() => setView('house')}
+      />
+    );
+  }
 
-// --- Game shell (screens 1-5) ----------------------------------------------
-
-function Game({ state, setState }: { state: GameState; setState: (s: GameState | null) => void }) {
   const home = state.homes[0];
-  const preview = useMemo(() => previewDay(state, CONFIG), [state]);
-  const [tab, setTab] = useState<Tab>('guesthouse');
-  const [pending, setPending] = useState<Pending>(() => ({
-    rate: state.homes[0].rate,
-    actions: new Set(previewDay(state, CONFIG).suggestions),
-    challengeChoices: {},
-  }));
-  const [endOfDayLog, setEndOfDayLog] = useState<DayLog | null>(null);
-
-  // A new day: reset the player's not-yet-committed choices.
-  useEffect(() => {
-    setPending({
-      rate: state.homes[0].rate,
-      actions: new Set(previewDay(state, CONFIG).suggestions),
-      challengeChoices: {},
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.day]);
+  const houseTitle = houseTitleOf(state);
+  const houseImage = houseImageOf(state);
+  const locationLabel = CONFIG.locations[home.location].label;
 
   const endDay = () => {
     const played = playDay(
@@ -76,16 +251,17 @@ function Game({ state, setState }: { state: GameState; setState: (s: GameState |
             .map((id) => ({ id, stat: 'cleanliness' as const })),
           welcome: true,
           challengeResponses: Object.fromEntries(
-            preview.challenges
+            (state.challenges.filter((c) => !c.resolved) ?? [])
               .filter((ch) => pending.challengeChoices[ch.id])
               .map((ch) => [ch.type, pending.challengeChoices[ch.id]])
           ),
         },
       ],
-      CONFIG
+      GAME_CONFIG
     );
     setState(played.state);
     setEndOfDayLog(played.log);
+    setView('endofday');
   };
 
   const sendPostcard = (text: string) => {
@@ -102,207 +278,96 @@ function Game({ state, setState }: { state: GameState; setState: (s: GameState |
   const restart = () => {
     if (confirm('Start over? Your current guesthouse will be deleted.')) {
       clearGame();
+      localStorage.removeItem(GIFT_KEY);
       setState(null);
+      setEndOfDayLog(null);
+      setView('join');
     }
   };
 
-  const firstDay = {
-    priceSet: pending.rate !== CONFIG.home.initial.rate,
-    welcomed: state.log.length > 0,
-    sentPostcard: state.postcards.length > 0,
-  };
-
   return (
-    <div className="screen daily">
-      <header className="top">
-        <h1>{state.groupName}</h1>
-        <div className="row">
-          <span className="chip">Day {preview.day}</span>
-          <span className="chip">Season {state.season.index}</span>
-          <span className="chip">{state.pot} coins</span>
-        </div>
-      </header>
-
-      {tab === 'overview' && <Overview state={state} onGoTab={(t) => setTab(t)} onRestart={restart} />}
-      {tab === 'guesthouse' && (
-        <Guesthouse
+    <>
+      {view === 'overview' && (
+        <Overview
           state={state}
           preview={preview}
-          firstDay={firstDay}
-          onEndDay={endDay}
-          onGoManage={() => setTab('manage')}
+          onOpenHouse={() => setView('house')}
+          onManage={() => setView('manage')}
+          onReviews={() => setView('reviews')}
+          onCrewMap={() => setView('crewmap')}
         />
       )}
-      {tab === 'reviews' && <Reviews state={state} />}
-      {tab === 'manage' && <Manage state={state} preview={preview} pending={pending} setPending={setPending} />}
 
-      <nav className="tabs push">
-        {([
-          ['overview', 'Overview'],
-          ['guesthouse', 'Guesthouse'],
-          ['reviews', 'Reviews'],
-          ['manage', 'Manage'],
-        ] as [Tab, string][]).map(([id, label]) => (
-          <button key={id} className={tab === id ? 'chip on' : 'chip'} onClick={() => setTab(id)}>
-            {label}
-          </button>
-        ))}
-      </nav>
-
-      {endOfDayLog && (
-        <EndOfDay state={state} log={endOfDayLog} onSendPostcard={sendPostcard} onClose={() => setEndOfDayLog(null)} />
-      )}
-    </div>
-  );
-}
-
-// --- Onboarding screens: wireframes A (join), B (location), C (guesthouse) ---
-
-function Wizard({
-  onCreate,
-}: {
-  onCreate: (o: { groupName: string; group: GroupId; accommodation: string; location: LocationPresetId; seed: number }) => void;
-}) {
-  const [step, setStep] = useState<'a' | 'b' | 'c'>('a');
-  const [groupName, setGroupName] = useState('');
-  const [location, setLocation] = useState<LocationPresetId>('oldTown');
-  const [group, setGroup] = useState<GroupId>('pristine');
-  const [accommodation, setAccommodation] = useState('apartment');
-  // The world seed is picked silently; players never see or set it.
-  const [seed] = useState(() => Math.floor(Math.random() * 1_000_000));
-  const heritageLevel = CONFIG.heritageUnlock.hospitalityLevel;
-
-  return (
-    <div className="screen">
-      <header className="top">
-        <h1>{step === 'a' ? 'Join the group' : step === 'b' ? 'Pick your area' : 'Choose your guesthouse'}</h1>
-        <span className="chip on">
-          {step === 'a' ? 'Step 1' : step === 'b' ? 'Step 2' : 'Step 3'} of 3
-        </span>
-      </header>
-
-      {step === 'a' && (
-        <>
-          <section className="card col me">
-            <h2>Join the group</h2>
-            <p className="m" style={{ margin: 0 }}>
-              No account, no password. Your game saves itself in this browser and returning players continue where they
-              left off.
-            </p>
-            <label>
-              Network name
-              <input
-                type="text"
-                value={groupName}
-                onChange={(e) => setGroupName(e.target.value)}
-                placeholder="e.g. The Landing Places"
-                autoFocus
-              />
-            </label>
-          </section>
-          <button className="pri wide push" onClick={() => setStep('b')}>
-            Next: pick your area
-          </button>
-        </>
+      {view === 'house' && (
+        <YourGuesthouse
+          state={state}
+          preview={preview}
+          houseImage={houseImage}
+          houseTitle={houseTitle}
+          onBack={() => setView('overview')}
+          onManage={() => setView('manage')}
+          onEndDay={endDay}
+          onDecorTags={setDecorTags}
+        />
       )}
 
-      {step === 'b' && (
-        <>
-          <section className="card col">
-            <h2>Where do you live?</h2>
-            <p className="m" style={{ margin: 0 }}>
-              In the full game this comes from your real location and open map data. For the prototype, choose a feel.
-            </p>
-          </section>
-          {LOCATION_IDS.map((lid) => {
-            const loc = CONFIG.locations[lid];
-            return (
-              <button
-                key={lid}
-                className={location === lid ? 'card me' : 'card'}
-                onClick={() => setLocation(lid)}
-              >
-                <div className="ph">Map</div>
-                <div className="grow">
-                  <b>{loc.label}</b>
-                  <span className="m">
-                    noise {loc.noise}/10 · amenities {loc.amenities}/10
-                  </span>
-                </div>
-                {location === lid && <span className="chip on">Selected</span>}
-              </button>
-            );
-          })}
-          <div className="row push">
-            <button onClick={() => setStep('a')}>Back</button>
-            <button className="pri fill" onClick={() => setStep('c')}>
-              Next
-            </button>
-          </div>
-        </>
+      {view === 'manage' && (
+        <Manage
+          state={state}
+          preview={preview}
+          pending={pending}
+          setPending={setPending}
+          houseTitle={houseTitle}
+          onBack={() => setView('house')}
+          onFinishDay={endDay}
+        />
       )}
 
-      {step === 'c' && (
-        <>
-          {GROUP_IDS.map((gid) => {
-            const g = CONFIG.groups[gid];
-            const locked = gid === 'heritage';
-            if (locked) {
-              return (
-                <section className="card dashed" key={gid}>
-                  <div className="ph">Locked</div>
-                  <div className="grow">
-                    <b>{g.label}</b>
-                    <span className="m">
-                      Manor wing, castle, riad — unlocks at Hospitality level {heritageLevel}.
-                    </span>
-                  </div>
-                </section>
-              );
-            }
-            return (
-              <button
-                key={gid}
-                className={group === gid ? 'card me lg' : 'card lg'}
-                onClick={() => {
-                  setGroup(gid);
-                  setAccommodation(g.accommodations[0].id);
-                }}
-              >
-                <div className="ph">{g.label}</div>
-                <div className="grow">
-                  <b>{g.label}</b>
-                  <span className="m">{g.accommodations.map((a) => a.label).join(', ')}</span>
-                </div>
-                {group === gid && <span className="chip on">Selected</span>}
-              </button>
-            );
-          })}
-          <label>
-            Type
-            <select value={accommodation} onChange={(e) => setAccommodation(e.target.value)}>
-              {CONFIG.groups[group].accommodations.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <div className="row push">
-            <button onClick={() => setStep('b')}>Back</button>
-            <button
-              className="pri fill"
-              onClick={() => onCreate({ groupName, group, accommodation, location, seed })}
-            >
-              Open your guesthouse
-            </button>
-          </div>
-          <span className="m">
-            Starting pot: {CONFIG.economy.startingPot - CONFIG.economy.homeCost} coins (the{' '}
-            {CONFIG.economy.homeCost}-coin build cost is already paid).
-          </span>
-        </>
+      {view === 'reviews' && (
+        <Reviews
+          state={state}
+          preview={preview}
+          houseTitle={houseTitle}
+          onBack={() => setView('house')}
+          onManage={() => setView('manage')}
+        />
       )}
-    </div>
+
+      {view === 'crewmap' && (
+        <CrewMap
+          mode="visit"
+          spot={spot}
+          setSpot={setSpot}
+          location={home.location}
+          onSetLocation={setLocation}
+          playerName={playerName}
+          onPlace={() => setView('house')}
+          onBack={() => setView('overview')}
+        />
+      )}
+
+      {view === 'endofday' && endOfDayLog && (
+        <EndOfDay
+          state={state}
+          log={endOfDayLog}
+          preview={preview}
+          playerName={playerName}
+          locationLabel={locationLabel}
+          onSendPostcard={sendPostcard}
+          onClose={() => setView('overview')}
+        />
+      )}
+
+      {/* A quiet way out, kept out of the design flow. */}
+      {view === 'overview' && (
+        <button
+          type="button"
+          onClick={restart}
+          className="fixed bottom-4 right-4 px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-high text-light-on-surface-variant font-body text-label-sm shadow-sm z-50 hover:bg-light-surface-container-highest"
+        >
+          Start over
+        </button>
+      )}
+    </>
   );
 }

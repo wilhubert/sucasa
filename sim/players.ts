@@ -4,7 +4,7 @@
 
 import type { GameConfig } from '../engine/config';
 import type { ActionId, ChallengeResponse, DayPreview, GameState, HomeDecisions, HomeState, UpgradeStat } from '../engine/types';
-import { actionCost } from '../engine/actions';
+import { actionCost, canPerformAction } from '../engine/actions';
 import { guestBlockers, priceRatioFor } from '../engine/hosting';
 import { scoreReview } from '../engine/reviews';
 
@@ -36,6 +36,37 @@ function decisions(base: Omit<HomeDecisions, 'homeId' | 'welcome' | 'challengeRe
   return { welcome: true, challengeResponses: {}, ...base };
 }
 
+/**
+ * v0.3 strategic buys, shared by the active policies: upgrade first (it gates
+ * growth), then the per-group growth route. One of each per day, only while
+ * the reserve survives the purchase.
+ */
+function addStrategicBuys(
+  ctx: PolicyContext,
+  actions: { id: ActionId; stat?: UpgradeStat }[],
+  reserve: number
+): { id: ActionId; stat?: UpgradeStat }[] {
+  const out = [...actions];
+  let pot = ctx.state.pot;
+  for (const a of out) pot -= actionCost(ctx.cfg, a.id, ctx.home);
+  for (const id of ['upgrade', 'growth'] as const) {
+    if (!canPerformAction(ctx.cfg, ctx.home, id).ok) continue;
+    if (id === 'growth') {
+      // Only grow when demand actually exceeds capacity: arrivals that clear
+      // the gates outnumber the slots the home can host today.
+      const capacity = ctx.cfg.groups[ctx.home.group].maxStaysPerDay + ctx.home.rooms;
+      const unblocked = ctx.preview.arrivals.filter((a) => a.blockers.length === 0).length;
+      if (unblocked <= capacity) continue;
+    }
+    const cost = actionCost(ctx.cfg, id, ctx.home);
+    if (pot - cost >= reserve) {
+      out.push({ id, stat: id === 'upgrade' ? 'cleanliness' : undefined });
+      pot -= cost;
+    }
+  }
+  return out;
+}
+
 function bestFittingBudget(ctx: PolicyContext): number {
   const fitting = ctx.preview.arrivals.filter((a) => a.fits);
   if (fitting.length > 0) return Math.max(...fitting.map((a) => a.effectiveBudget));
@@ -56,7 +87,7 @@ export const careless: Policy = {
 export const sensible: Policy = {
   id: 'sensible',
   label: 'Sensible',
-  description: 'Prices at ~90% of the best guest budget, buys suggested actions while keeping a 100-coin reserve, answers challenges with patch.',
+  description: 'Prices at ~90% of the best guest budget, buys suggested actions plus upgrade/growth while keeping a 100-coin reserve, answers challenges with patch.',
   decide(ctx) {
     const budget = bestFittingBudget(ctx);
     const rate = budget > 0 ? Math.round(0.9 * budget) : undefined;
@@ -73,7 +104,7 @@ export const sensible: Policy = {
     for (const ch of ctx.preview.challenges) {
       challengeResponses[ch.type] = 'patch';
     }
-    return { homeId: ctx.home.id, ...decisions({ rate, actions, challengeResponses }) };
+    return { homeId: ctx.home.id, ...decisions({ rate, actions: addStrategicBuys(ctx, actions, 100), challengeResponses }) };
   },
 };
 
@@ -89,8 +120,9 @@ function expectedDayValue(ctx: PolicyContext, rate: number, reviewWeight = 25): 
   const homeAtRate: HomeState = { ...home, rate };
   let value = 0;
   let stays = 0;
+  const capacity = group.maxStaysPerDay + home.rooms;
   for (const guest of arrivals) {
-    if (stays >= group.maxStaysPerDay) break;
+    if (stays >= capacity) break;
     if (guestBlockers(cfg, homeAtRate, guest.segment, preview.eventId).length > 0) continue;
     if (rate > guest.effectiveBudget) continue;
     if (stays >= 1 && rate > cfg.hosting.bargainRatio * guest.effectiveBudget) continue;
@@ -107,7 +139,7 @@ function expectedDayValue(ctx: PolicyContext, rate: number, reviewWeight = 25): 
 export const optimal: Policy = {
   id: 'optimal',
   label: 'Optimal',
-  description: 'Grid-searches the price with the highest expected value for today, buys actions greedily, answers challenges with full when affordable.',
+  description: 'Grid-searches the price with the highest expected value for today, buys actions greedily (including upgrade/growth), answers challenges with full when affordable.',
   decide(ctx) {
     const budgets = ctx.preview.arrivals.map((a) => a.effectiveBudget).filter((b) => b > 0);
     let rate: number | undefined;
@@ -143,7 +175,7 @@ export const optimal: Policy = {
       const def = ctx.cfg.challenges.table[ch.type];
       challengeResponses[ch.type] = ctx.state.pot >= def.cost + 150 ? 'full' : 'patch';
     }
-    return { homeId: ctx.home.id, ...decisions({ rate, actions, challengeResponses }) };
+    return { homeId: ctx.home.id, ...decisions({ rate, actions: addStrategicBuys(ctx, actions, 150), challengeResponses }) };
   },
 };
 
@@ -175,7 +207,7 @@ function pricingPolicy(id: PolicyId, label: string, description: string, ratio: 
       for (const ch of ctx.preview.challenges) {
         challengeResponses[ch.type] = 'patch';
       }
-      return { homeId: ctx.home.id, ...decisions({ rate, actions, challengeResponses }) };
+      return { homeId: ctx.home.id, ...decisions({ rate, actions: addStrategicBuys(ctx, actions, 100), challengeResponses }) };
     },
   };
 }

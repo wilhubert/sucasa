@@ -11,6 +11,38 @@
 
 import type { ActionId, ChallengeId, EventId, GroupId, SegmentId } from './types';
 
+/** One named guest persona in the engine's eyes: rules data only, no flavour. */
+export interface PersonaEntry {
+  id: string;
+  /** Engine segment the persona arrives as; keeps budgets and gates coherent. */
+  segment: SegmentId;
+  /** Booking weight per accommodation id; missing key counts as 0. */
+  houses: Record<string, number>;
+  /** Decor/amenity tags that make an off-beaten-path booking feel at home. */
+  likes: string[];
+}
+
+/**
+ * The persona layer (v0.4): named guests with per-guesthouse booking weights.
+ * Optional — when `guests` is empty (or the section is absent) the engine
+ * behaves exactly as before, so the simulation and the spec tests are
+ * unaffected until the UI injects a registry.
+ */
+export interface PersonaRules {
+  /** Chance an arrival books a guesthouse their archetype ignores anyway. */
+  offTypeChance: number; // [placeholder] ~15% per build spec
+  /** House weights below this count as "off the beaten path" for the guest. */
+  mismatchWeightFloor: number; // [placeholder]
+  /** Minimum home rating a difficult (mismatched, unsoothed) guest demands. */
+  mismatchRatingThreshold: number; // [placeholder]
+  /** Review score penalty a difficult guest applies after an off-type stay. */
+  mismatchScorePenalty: number; // [placeholder]
+  /** Tags provided by bought actions (count > 0), e.g. soundproof -> 'quiet'. */
+  sootheTagFromActions: Partial<Record<ActionId, string>>;
+  /** The registry itself; injected from src/data/guests.ts by the UI. */
+  guests: PersonaEntry[];
+}
+
 export interface SegmentConfig {
   label: string;
   baseBudget: number; // [spec]
@@ -47,10 +79,12 @@ export interface GroupConfig {
   fameGainPerStay: number; // [placeholder]
   /** Scales how strongly the day's event swings guest budgets (1 = normal). [placeholder] */
   weatherSensitivity: number; // [placeholder]
-  /** Stays allowed per day; the second only ever happens at a bargain price (spec 5.5). */
+  /** Base stays per day before growth purchases; the second only ever happens at a bargain price (spec 5.5). */
   maxStaysPerDay: number; // [placeholder] (bargain rule itself is [spec])
   /** Multipliers on segment arrival weights. [placeholder] */
   segmentWeightBias: Partial<Record<SegmentId, number>>; // [placeholder]
+  /** Per-group growth route (rooms / sites / restoration projects, spec 5.2). [placeholder] */
+  growth: { label: string; effect: string };
 }
 
 export interface ChallengeConfig {
@@ -91,6 +125,8 @@ export interface GameConfig {
   groups: Record<GroupId, GroupConfig>;
 
   segments: Record<SegmentId, SegmentConfig>;
+
+  personas?: PersonaRules;
 
   arrivals: {
     min: number; // [placeholder] "a few guests per day"
@@ -157,7 +193,7 @@ export interface GameConfig {
   };
 
   actions: {
-    [K in Exclude<ActionId, 'upgrade'>]: {
+    [K in Exclude<ActionId, 'upgrade' | 'growth'>]: {
       label: string;
       cost: number;
       cleanliness?: number;
@@ -175,6 +211,16 @@ export interface GameConfig {
       maxLevel: number; // [spec] 4
       rateBonus: number; // [spec] +10
       statBonus: number; // [spec] +20 to a chosen stat
+    };
+    /**
+     * Per-group growth route: each purchase adds +1 stay slot, costs
+     * costBase * costFactor^purchases, and requires home level > purchases
+     * (upgrades are the gateway to growth). [placeholder, v0.3 economy sink]
+     */
+    growth: {
+      costBase: number;
+      costFactor: number;
+      /** Noise reduction cap per purchase follows a logarithmic curve (see actions.ts). */
     };
   };
 
@@ -279,6 +325,7 @@ export const CONFIG: GameConfig = {
       weatherSensitivity: 1.5,
       maxStaysPerDay: 1,
       segmentWeightBias: {},
+      growth: { label: 'Add a site', effect: 'Open a second structure for guests' },
     },
     pristine: {
       label: 'Pristine',
@@ -294,6 +341,7 @@ export const CONFIG: GameConfig = {
       weatherSensitivity: 1,
       maxStaysPerDay: 2,
       segmentWeightBias: {},
+      growth: { label: 'Add a room', effect: 'One more bookable room per night' },
     },
     cozy: {
       label: 'Cozy',
@@ -310,6 +358,7 @@ export const CONFIG: GameConfig = {
       weatherSensitivity: 0.8,
       maxStaysPerDay: 2,
       segmentWeightBias: {},
+      growth: { label: 'Add a guest room', effect: 'A warm spare room for one more stay' },
     },
     heritage: {
       label: 'Heritage',
@@ -325,6 +374,7 @@ export const CONFIG: GameConfig = {
       weatherSensitivity: 1,
       maxStaysPerDay: 2,
       segmentWeightBias: { businessTraveler: 1.6, couple: 1.3, budgetTraveler: 0.4 },
+      growth: { label: 'Restoration project', effect: 'Restore a wing for one more stay' },
     },
   },
 
@@ -379,6 +429,18 @@ export const CONFIG: GameConfig = {
     min: 2,
     extra: 2,
     extraChance: 0.4,
+  },
+
+  // [placeholder, v0.4] Persona layer tuning; the registry itself is injected
+  // from src/data/guests.ts (GAME_CONFIG). Empty here = pre-persona behaviour,
+  // which is what the simulation and the spec-guard tests run against.
+  personas: {
+    offTypeChance: 0.15,
+    mismatchWeightFloor: 1,
+    mismatchRatingThreshold: 4.3,
+    mismatchScorePenalty: 0.7,
+    sootheTagFromActions: { soundproof: 'quiet' },
+    guests: [],
   },
 
   events: {
@@ -466,6 +528,9 @@ export const CONFIG: GameConfig = {
     clean: { label: 'Clean', cost: 25, cleanliness: 20 },
     furnish: { label: 'Furnish', cost: 50, comfort: 20 },
     promote: { label: 'Promote', cost: 35, fame: 15, suggestBelowFame: 30 },
+    // [placeholder, v0.3] The first purchase removes the full 2 noise; further
+    // purchases follow a logarithmic curve and can never remove the group's
+    // inherent noise (see actions.ts), so a Pristine home stays noisy at heart.
     soundproof: { label: 'Soundproof', cost: 60, noise: -2 },
     localPartners: { label: 'Local partners', cost: 40, amenities: 1 },
     upgrade: {
@@ -474,6 +539,11 @@ export const CONFIG: GameConfig = {
       maxLevel: 4,
       rateBonus: 10,
       statBonus: 20,
+    },
+    // [placeholder, v0.3] The real coin sink: escalating cost, level-gated.
+    growth: {
+      costBase: 400,
+      costFactor: 2,
     },
   },
 

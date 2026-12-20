@@ -35,6 +35,10 @@ export {
   actionCost,
   applyActionEffects,
   canPerformAction,
+  maxRoomsForLevel,
+  nextSoundproofReduction,
+  noiseFloorFor,
+  soundproofReduction,
   suggestedActions,
 } from './actions';
 export {

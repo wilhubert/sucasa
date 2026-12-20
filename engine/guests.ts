@@ -5,10 +5,12 @@ import type { GameConfig } from './config';
 import type { ArrivalPreview, EventId, HomeState, SegmentId, StayResult } from './types';
 import { chance, randomInt, rngFor, weightedPick } from './rng';
 import { effectiveBudgetFor, guestBlockers, priceRatioFor } from './hosting';
+import { pickPersonaId } from './personas';
 
 export interface GeneratedGuest {
   id: string;
   segment: SegmentId;
+  personaId?: string;
   effectiveBudget: number;
 }
 
@@ -37,6 +39,9 @@ export function generateArrivals(
 ): GeneratedGuest[] {
   const group = cfg.groups[home.group];
   const rng = rngFor(seed, 'arrivals', day, home.id);
+  // Separate stream so persona draws never shift the segment draws above.
+  const personas = cfg.personas && cfg.personas.guests.length > 0 ? cfg.personas : null;
+  const personaRng = personas ? rngFor(seed, 'persona', day, home.id) : null;
   const eventId = eventForDay(cfg, seed, day);
   const target = cfg.arrivals.min + randomInt(rng, 0, cfg.arrivals.extra + 1);
   const scaled = cfg.arrivals.min + (target - cfg.arrivals.min) * group.demandMultiplier;
@@ -45,9 +50,14 @@ export function generateArrivals(
   for (let i = 0; i < count; i++) {
     if (i >= cfg.arrivals.min && !chance(rng, cfg.arrivals.extraChance)) continue;
     const segment = weightedPick(rng, arrivalWeights(cfg, home));
+    const personaId =
+      personas && personaRng
+        ? pickPersonaId(personas, personaRng, segment, home.accommodation)
+        : undefined;
     guests.push({
       id: `d${day}-${home.id}-${i}`,
       segment,
+      personaId,
       effectiveBudget: effectiveBudgetFor(cfg, home, segment, eventId),
     });
   }
@@ -71,7 +81,7 @@ export function previewArrivals(
 ): ArrivalPreview[] {
   const eventId = eventForDay(cfg, seed, day);
   return generateArrivals(cfg, seed, day, home).map((g) => {
-    const blockers = guestBlockers(cfg, home, g.segment, eventId);
+    const blockers = guestBlockers(cfg, home, g.segment, eventId, g.personaId);
     return {
       ...g,
       fits: blockers.length === 0 && home.rate <= g.effectiveBudget,

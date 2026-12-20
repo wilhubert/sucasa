@@ -3,3 +3,4 @@ dist/
 sim/results/
 *.log
 .DS_Store
+design-screens

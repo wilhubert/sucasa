@@ -1,0 +1,84 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Material Symbols (used by the Stitch screens for all icons) */
+.material-symbols-outlined,
+.material-symbols-rounded,
+.material-symbols-sharp,
+.material-icons {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  line-height: 1 !important;
+  box-sizing: content-box;
+  overflow: hidden;
+  white-space: nowrap;
+  direction: ltr;
+  vertical-align: middle;
+}
+
+@layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    @apply bg-light-surface text-light-on-surface font-body antialiased;
+  }
+}
+
+@layer utilities {
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Design system: soft, warm ambient shadows — never harsh black. */
+@layer components {
+  .elevate-1 {
+    box-shadow:
+      0 1px 2px rgba(35, 26, 21, 0.08),
+      0 2px 6px rgba(35, 26, 21, 0.06);
+  }
+  .elevate-2 {
+    box-shadow:
+      0 2px 4px rgba(35, 26, 21, 0.08),
+      0 6px 14px rgba(35, 26, 21, 0.08);
+  }
+  /* Sculpted 3D-toy bottom lip on primary tactile buttons. */
+  .btn-lip {
+    box-shadow: 0 2px 0 rgba(11, 70, 82, 0.45);
+  }
+}
+
+/* Crew map: gently floating pins (translate keeps them centered on their
+   percentage coordinates while the animation runs). */
+@keyframes floatPin {
+  0%,
+  100% {
+    transform: translate(-50%, -50%) translateY(0px);
+  }
+  50% {
+    transform: translate(-50%, -50%) translateY(-4px);
+  }
+}
+.crew-pin,
+.crew-pin-delayed {
+  transform: translate(-50%, -50%);
+}
+.crew-pin {
+  animation: floatPin 3.6s ease-in-out infinite;
+}
+.crew-pin-delayed {
+  animation: floatPin 4.1s ease-in-out 0.8s infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

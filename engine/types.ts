@@ -6,7 +6,14 @@ export type SegmentId = 'budgetTraveler' | 'couple' | 'family' | 'businessTravel
 export type EventId = 'sunnyWeekend' | 'rainyWeek' | 'cityFestival' | 'quietSeason';
 export type GroupId = 'exotic' | 'pristine' | 'cozy' | 'heritage';
 export type LocationPresetId = 'oldTown' | 'canalSide' | 'stationArea' | 'quietSuburb';
-export type ActionId = 'clean' | 'furnish' | 'promote' | 'soundproof' | 'localPartners' | 'upgrade';
+export type ActionId =
+  | 'clean'
+  | 'furnish'
+  | 'promote'
+  | 'soundproof'
+  | 'localPartners'
+  | 'upgrade'
+  | 'growth';
 export type ChallengeId = 'burstPipe' | 'criticVisit' | 'twoCityFestival';
 export type ChallengeResponse = 'full' | 'patch' | 'ignore';
 
@@ -16,6 +23,8 @@ export type UpgradeStat = 'cleanliness' | 'comfort' | 'fame';
 export interface Guest {
   id: string;
   segment: SegmentId;
+  /** Named persona behind this arrival, when the persona layer is active. */
+  personaId?: string;
   /** Effective budget for this guest at this home on this day (spec 5.5). */
   effectiveBudget: number;
   /** Why the guest does not fit, when they do not. */
@@ -29,12 +38,16 @@ export interface ReviewBreakdown {
   noise: number;
   priceValue: number;
   suspicion: number;
+  /** Score penalty for a difficult guest booking off their beaten path. */
+  mismatch?: number;
   total: number;
 }
 
 export interface Review {
   day: number;
   guestSegment: SegmentId;
+  /** Named persona who wrote the review, when the persona layer is active. */
+  personaId?: string;
   score: number;
   comment: string;
   breakdown: ReviewBreakdown;
@@ -60,6 +73,12 @@ export interface HomeState {
   comfort: number;
   fame: number;
   totalStays: number;
+  /** Growth purchases (rooms / sites / restoration projects): each adds +1 stay slot. */
+  rooms: number;
+  /** How many times each repeatable action has been bought (drives diminishing returns). */
+  actionCounts: Partial<Record<ActionId, number>>;
+  /** Gameplay tags provided by placed decor (pet bowls, late-night lanterns, ...). */
+  decorTags?: string[];
   reviews: Review[];
   ratingAdjustments: RatingAdjustment[];
 }
@@ -98,6 +117,8 @@ export interface Postcard {
 
 export interface StayResult {
   guestSegment: SegmentId;
+  /** Named persona behind the stay, when the persona layer is active. */
+  personaId?: string;
   status: 'cancelled' | 'skipped' | 'success';
   reason?: string;
   income: number;

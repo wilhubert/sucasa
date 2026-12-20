@@ -22,6 +22,8 @@ function makeHome(overrides: Partial<HomeState> = {}): HomeState {
     comfort: 50,
     fame: 20,
     totalStays: 0,
+    rooms: 0,
+    actionCounts: {},
     reviews: [],
     ratingAdjustments: [],
     ...overrides,

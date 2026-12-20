@@ -139,7 +139,9 @@ export function playDay(
         const cost = actionCost(cfg, action.id, home);
         if (s.pot < cost) continue;
         if (!canPerformAction(cfg, home, action.id).ok) continue;
-        spendTotal += spend(s, cost, day, `Action: ${cfg.actions[action.id].label}`);
+        const actionLabel =
+          action.id === 'growth' ? group.growth.label : cfg.actions[action.id].label;
+        spendTotal += spend(s, cost, day, `Action: ${actionLabel}`);
         applyActionEffects(cfg, home, action.id, action.stat);
       }
     }
@@ -165,9 +167,12 @@ export function playDay(
     const results: StayResult[] = [];
     let income = 0;
     let staysToday = 0;
+    // Capacity: the group's base plus purchased growth slots (rooms / sites /
+    // restoration projects), which are themselves gated by home level.
+    const capacity = group.maxStaysPerDay + home.rooms;
 
     for (const guest of candidates) {
-      if (staysToday >= group.maxStaysPerDay) break;
+      if (staysToday >= capacity) break;
       if (staysToday >= 1 && home.rate > cfg.hosting.bargainRatio * guest.effectiveBudget) {
         continue; // second stay of the day only at a bargain price (spec 5.5)
       }
@@ -177,6 +182,7 @@ export function playDay(
         home,
         segment: guest.segment,
         eventId,
+        personaId: guest.personaId,
       });
       results.push(result);
       if (result.status !== 'success') continue;
@@ -197,7 +203,7 @@ export function playDay(
     }
 
     const upkeep = Math.min(s.pot, group.upkeepPerDay);
-    if (upkeep > 0) spend(s, upkeep, day, `Upkeep (${group.label})`);
+    if (upkeep > 0) spendTotal += spend(s, upkeep, day, `Upkeep (${group.label})`);
 
     homeLogs.push({ homeId: home.id, mode, results, income, upkeep });
   }

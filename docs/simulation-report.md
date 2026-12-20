@@ -1,80 +1,112 @@
-# 60-Day Balance Simulation Report
+# 60-Day Simulation — run
 
-Milestone: build-order step 2 (spec section 10). Written before any backend work, as required.
+Config: `engine/config.ts` (run). 60 days per run, 5 seeds (11, 202, 3003, 40004, 555), averaged. Solo home per run, Old town location for every group (isolates the group effect). House-sitter mode unused; the member plays every day.
 
-- Engine: `engine/` (pure, tested, 49 unit tests passing)
-- Config: `engine/config.ts` — every number from spec section 5, tagged `[spec]` or `[placeholder]`
-- Runner: `npm run sim` (`sim/run.ts`), raw CSVs in `sim/results/`
-- Full data: [sim-run1-as-spec.md](sim-run1-as-spec.md) (v0.1, numbers exactly as spec) and [sim-run2-tuned.md](sim-run2-tuned.md) (v0.2, after the tuning pass below)
+Money figures are coins. "Income" is gross earnings over 60 days; "Pot" is what remains after actions, challenges and upkeep. avgRating is the mean daily rating over the last 30 days.
 
-## Method
+## Play styles x groups (spec 5.11: careless / sensible / optimal)
 
-60 days per run, 5 seeds (11, 202, 3003, 40004, 555), averaged. One solo home per run, Old town location for every hidden group so the group effect is isolated. Three play styles from spec 5.11:
+| Group | Style | Income | Spend | Pot | Upkeep | Stays | avg rating | Hosp. level | Home level | Rooms |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| exotic | Careless | 193 | 1,178 | 28 | 265 | 2.0 | 4.40 | 1.0 | 1.0 | 0.0 |
+| exotic | Sensible | 12,016 | 11,822 | 662 | 300 | 52.8 | 4.64 | 4.0 | 4.0 | 2.0 |
+| exotic | Optimal | 12,690 | 12,614 | 1,062 | 300 | 69.4 | 4.87 | 5.0 | 4.0 | 1.8 |
+| pristine | Careless | 178 | 1,110 | 22 | 260 | 2.0 | 4.09 | 1.0 | 1.0 | 0.0 |
+| pristine | Sensible | 9,832 | 9,927 | 382 | 300 | 48.4 | 4.44 | 4.0 | 4.0 | 0.2 |
+| pristine | Optimal | 11,708 | 12,157 | 408 | 300 | 76.2 | 4.85 | 4.8 | 4.0 | 0.6 |
+| cozy | Careless | 178 | 1,284 | 93 | 118 | 2.0 | 4.59 | 1.0 | 1.0 | 0.0 |
+| cozy | Sensible | 12,436 | 12,396 | 664 | 120 | 56.4 | 4.83 | 4.2 | 4.0 | 1.0 |
+| cozy | Optimal | 12,755 | 13,175 | 550 | 120 | 82.0 | 4.95 | 5.2 | 4.0 | 0.2 |
+| heritage | Careless | 171 | 584 | 0 | 447 | 2.0 | 3.06 | 1.0 | 1.0 | 0.0 |
+| heritage | Sensible | 7,781 | 7,184 | 493 | 812 | 36.0 | 4.32 | 3.2 | 3.8 | 0.2 |
+| heritage | Optimal | 13,339 | 12,779 | 821 | 900 | 78.6 | 4.90 | 5.0 | 4.0 | 1.0 |
 
-- **Careless** — never reprices (stays at 80), never buys actions, never answers challenges (the timeout default resolves them).
-- **Sensible** — prices at ~90% of the best arriving guest budget, buys suggested actions with a 100-coin reserve, answers challenges with patch.
-- **Optimal** — grid-searches the price with the best expected value for today's arrivals (income plus a long-run value on review score), buys greedily, answers challenges with full when affordable.
+## Pricing strategies x groups (dominance check)
 
-Plus a pricing-strategy sweep (fixed 80 / lowball ~50% / just-under-budget / sweet spot ~87% / premium ~105%), all with the sensible action policy, to test the spec's worry that "always pricing just under budget" is dominant.
+All strategies use the sensible action and challenge policy; only pricing differs. Just-under-budget is the strategy the spec wants not to dominate.
 
-House-sitter mode was not exercised here (the member plays every day); it has its own tests.
+| Group | Strategy | Income | avg rating | Pot | Stays |
+| --- | --- | ---: | ---: | ---: | ---: |
+| exotic | Fixed 80 | 4,755 | 4.81 | 185 | 57.0 |
+| exotic | Lowball ~50% | 7,187 | 4.94 | 260 | 58.2 |
+| exotic | Just under budget | 8,791 | 4.25 | 545 | 37.2 |
+| exotic | Sweet spot ~87% | 11,245 | 4.65 | 674 | 52.6 |
+| exotic | Premium ~105% | 0 | New | 0 | 0.0 |
+| pristine | Fixed 80 | 7,405 | 4.57 | 243 | 79.6 |
+| pristine | Lowball ~50% | 7,158 | 4.61 | 227 | 70.2 |
+| pristine | Just under budget | 6,520 | 4.08 | 427 | 31.8 |
+| pristine | Sweet spot ~87% | 9,925 | 4.45 | 352 | 50.0 |
+| pristine | Premium ~105% | 0 | New | 0 | 0.0 |
+| cozy | Fixed 80 | 7,189 | 4.79 | 222 | 78.0 |
+| cozy | Lowball ~50% | 7,981 | 4.81 | 277 | 76.8 |
+| cozy | Just under budget | 10,851 | 4.44 | 751 | 47.6 |
+| cozy | Sweet spot ~87% | 11,692 | 4.80 | 426 | 57.2 |
+| cozy | Premium ~105% | 0 | New | 0 | 0.0 |
+| heritage | Fixed 80 | 5,738 | 4.54 | 221 | 66.0 |
+| heritage | Lowball ~50% | 8,165 | 4.75 | 223 | 72.8 |
+| heritage | Just under budget | 2,183 | 3.41 | 214 | 10.2 |
+| heritage | Sweet spot ~87% | 9,654 | 4.49 | 520 | 46.2 |
+| heritage | Premium ~105% | 0 | New | 0 | 0.0 |
 
-## Run 1 — numbers exactly as the spec (v0.1)
+## Automatic balance checks
 
-Full tables: [sim-run1-as-spec.md](sim-run1-as-spec.md). Headline problems:
+### 1. Group growth spread (sensible style, spec 5.11 "similar total growth by day 60")
+Best: cozy 12,436. Worst: heritage 7,781. Spread: **59.8%**. Target: within roughly 25%.
 
-1. **Ratings pin at 5.00.** Every active strategy ends with avg rating 4.94–5.00. A maintained home trivially exceeds the review clamp, so rating stops carrying information. Because the rating never moves, the price-value term in the review formula has no effect on future budgets, and pricing becomes pure income maximisation.
-2. **"Just under budget" is dominant** — the exact failure mode spec 5.11 warns about. It beat the sweet spot by 10–20% in exotic/pristine/cozy (only Heritage, where high prices lose premium guests, escaped).
-3. **Amenities run away.** Local partners is repeatable with a linear +1, and the sim buys it constantly: amenities hit the clamp at 15, adding +1.5 review points and +20% location factor, erasing all location identity.
-4. **The economy is very loose.** Gross income ~13,000 over 60 days versus ~2,900 total spending. Action prices (25–60) are noise; the pot balloons to 6,000+ with nothing to buy. Upgrades (the per-group growth route) are never worth choosing under any policy.
+### 2. Strategy dominance (spec 5.11 "avoid a single dominant strategy")
+- exotic: ranking Sweet spot ~87% 11,245 > Just under budget 8,791 > Lowball ~50% 7,187 > Fixed 80 4,755 > Premium ~105% 0. Just-under vs sweet-spot: -21.8%.
+- pristine: ranking Sweet spot ~87% 9,925 > Fixed 80 7,405 > Lowball ~50% 7,158 > Just under budget 6,520 > Premium ~105% 0. Just-under vs sweet-spot: -34.3%.
+- cozy: ranking Sweet spot ~87% 11,692 > Just under budget 10,851 > Lowball ~50% 7,981 > Fixed 80 7,189 > Premium ~105% 0. Just-under vs sweet-spot: -7.2%.
+- heritage: ranking Sweet spot ~87% 9,654 > Lowball ~50% 8,165 > Fixed 80 5,738 > Just under budget 2,183 > Premium ~105% 0. Just-under vs sweet-spot: -77.4%.
 
-## Tuning pass (v0.1 → v0.2)
+### 3. Heritage as a starting group (spec 5.11: was too expensive)
+Heritage income 7,781 vs upkeep 812 (Pristine: income 9,832, upkeep 300). Net of upkeep: Heritage 6,969, Pristine 9,532.
 
-Two config-only changes, both to numbers the spec already marks as placeholder:
+### 4. Careless player stays afloat (design principle: no punishment for absence)
+- exotic: income 193, pot 28, avg rating 4.40, hospitality level 1.0.
+- pristine: income 178, pot 22, avg rating 4.09, hospitality level 1.0.
+- cozy: income 178, pot 93, avg rating 4.59, hospitality level 1.0.
+- heritage: income 171, pot 0, avg rating 3.06, hospitality level 1.0.
 
-| Change | Old | New | Reason |
-| --- | --- | --- | --- |
-| `review.base` | 1.5 | 1.2 | Unpins the rating from the 5.0 clamp; makes price value matter again |
-| `home.amenitiesClamp.max` | 15 | 10 | Stops the repeatable local-partners runaway |
+### 5. Too-low pricing hurts (spec 5.6 "too low must also hurt")
+- exotic: lowball 7,187 vs sweet spot 11,245 (-36.1%), avg rating 4.94 vs 4.65.
+- pristine: lowball 7,158 vs sweet spot 9,925 (-27.9%), avg rating 4.61 vs 4.45.
+- cozy: lowball 7,981 vs sweet spot 11,692 (-31.7%), avg rating 4.81 vs 4.80.
+- heritage: lowball 8,165 vs sweet spot 9,654 (-15.4%), avg rating 4.75 vs 4.49.
 
-No structural rule from the spec was touched: budgets, gates, income formula, wear, price-value tiers, capacity and challenge rules are unchanged, and the full spec-number test suite still passes.
+## Seed variance (5 seeds, income range per combo)
 
-## Run 2 — after tuning (v0.2)
-
-Full tables: [sim-run2-tuned.md](sim-run2-tuned.md).
-
-### Play styles x groups
-
-| Group | Style | Income | Pot | Stays | avg rating | Hosp. level |
-| --- | --- | ---: | ---: | ---: | ---: | ---: |
-| exotic | Careless | 193 | 28 | 2.0 | 4.40 | 1.0 |
-| exotic | Sensible | 11,190 | 4,312 | 52.6 | 4.75 | 4.0 |
-| exotic | Optimal | 14,128 | 6,800 | 59.4 | 4.74 | 4.4 |
-| pristine | Careless | 178 | 22 | 2.0 | 4.09 | 1.0 |
-| pristine | Sensible | 10,401 | 3,557 | 51.6 | 4.71 | 4.2 |
-| pristine | Optimal | 11,648 | 4,282 | 80.4 | 4.95 | 5.0 |
-| cozy | Careless | 178 | 93 | 2.0 | 4.59 | 1.0 |
-| cozy | Sensible | 11,612 | 4,309 | 56.8 | 4.80 | 4.6 |
-| cozy | Optimal | 11,711 | 4,579 | 80.8 | 4.96 | 5.0 |
-| heritage | Careless | 171 | 0 | 2.0 | 3.06 | 1.0 |
-| heritage | Sensible | 8,635 | 2,830 | 40.0 | 4.48 | 3.4 |
-| heritage | Optimal | 13,198 | 5,243 | 80.2 | 4.95 | 5.0 |
-
-### What the tuning fixed
-
-- **"Just under budget" is no longer dominant.** Sweet-spot pricing beats it in every group (−11% to −20% in exotic/pristine/cozy, −45% in heritage). Overpricing (105%) still correctly earns nothing, and lowballing still clearly underperforms the sweet spot (−25% to −42%), so the spec's "too low must also hurt" holds.
-- **Ratings are alive.** They now live in a 3.8–5.0 band and respond to pricing and maintenance; the min-rating gates (family 4.0, business 4.4) create a real progression ladder instead of being instantly satisfied.
-- **Skill matters.** Optimal beats Sensible in every group, and Sensible beats Careless by ~60x — but Careless never goes into debt and still ends with a positive pot (except heritage, see below).
-
-### Remaining issues (recommendations, not yet applied)
-
-1. **Heritage is high-variance and can death-spiral for cautious players.** Under the fixed sensible policy one seed earned only 208 coins in 60 days (range 208–11,551): priced at 90% of budget, reviews land just under the premium gates, business guests go elsewhere, and the 15/day upkeep drains the pot. Heritage needs either a gentler upkeep ramp for new groups or a rescue valve. The spec's decision to make it a level-5 unlock is confirmed as correct — it should not be a starting choice.
-2. **The economy is still loose.** Income is still ~3–4x total spending. Actions should be meaningful choices, not auto-buys. Candidate fix for the next pass: scale action costs with home level, and make the per-group growth routes (add rooms / add sites / restoration projects) the real coin sinks.
-3. **Repeatable actions with linear effects can still erase group character** (soundproof can drive noise to 0, erasing Pristine's designed noise weakness). Needs diminishing returns or per-stat floors, an engine change beyond a config tweak.
-4. **Upgrades are never worth it.** No policy buys them: +10 rate and +20 to one stat for 100–400 coins loses to simple maintenance. Tie unlocks (rooms, capacity) to upgrades so they become the growth path, per spec 5.2.
-5. **Careless play flatlines at ~2 stays per 60 days.** Not punished (pot stays non-negative) but not fun either: wear drives cleanliness below the 40 floor and every segment stops arriving. The planned fix is in-spec already — house-sitter mode should slowly maintain the home, not just keep it running. Verify at milestone 4.
-6. **Exotic variance is confirmed** (just-under income range 5,335–10,972 across seeds), matching the spec's expectation for the weather-sensitive group. Keep an eye on it in playtests; the sim's spread is tolerable, but a single unlucky week should still feel okay in the moment.
-
-## Verdict
-
-The core loop is simulatable, deterministic, and balanced enough to playtest: with v0.2 numbers the pricing sweet spot exists and moves (premium segments appear only as ratings climb), no single pricing strategy dominates, and the four groups land within ~21% of each other under optimal play (14.1k / 11.6k / 11.7k / 13.2k). The numbers are still placeholders until humans play them. Next step per the build order: play the text-only prototype for two weeks before any backend or art work.
+| Group | Style/Strategy | min income | max income |
+| --- | --- | ---: | ---: |
+| exotic | Careless | 153 | 233 |
+| exotic | Sensible | 11,557 | 12,471 |
+| exotic | Optimal | 12,316 | 13,099 |
+| exotic | Fixed 80 | 4,594 | 4,868 |
+| exotic | Lowball ~50% | 6,833 | 7,659 |
+| exotic | Just under budget | 5,709 | 10,975 |
+| exotic | Sweet spot ~87% | 10,709 | 11,890 |
+| exotic | Premium ~105% | 0 | 0 |
+| pristine | Careless | 142 | 214 |
+| pristine | Sensible | 9,051 | 10,734 |
+| pristine | Optimal | 7,439 | 13,587 |
+| pristine | Fixed 80 | 7,044 | 7,665 |
+| pristine | Lowball ~50% | 4,715 | 8,451 |
+| pristine | Just under budget | 4,313 | 8,563 |
+| pristine | Sweet spot ~87% | 8,743 | 11,046 |
+| pristine | Premium ~105% | 0 | 0 |
+| cozy | Careless | 150 | 207 |
+| cozy | Sensible | 11,952 | 13,365 |
+| cozy | Optimal | 12,088 | 13,363 |
+| cozy | Fixed 80 | 6,817 | 7,409 |
+| cozy | Lowball ~50% | 7,688 | 8,288 |
+| cozy | Just under budget | 9,180 | 11,973 |
+| cozy | Sweet spot ~87% | 10,941 | 12,475 |
+| cozy | Premium ~105% | 0 | 0 |
+| heritage | Careless | 142 | 214 |
+| heritage | Sensible | 2,783 | 11,664 |
+| heritage | Optimal | 12,594 | 14,111 |
+| heritage | Fixed 80 | 2,287 | 7,341 |
+| heritage | Lowball ~50% | 5,076 | 9,704 |
+| heritage | Just under budget | 97 | 6,985 |
+| heritage | Sweet spot ~87% | 7,165 | 11,061 |
+| heritage | Premium ~105% | 0 | 0 |

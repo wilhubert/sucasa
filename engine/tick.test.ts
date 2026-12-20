@@ -124,6 +124,8 @@ describe('actions through the tick (5.8)', () => {
     const potBefore = s.pot;
     s = playDay(s, [{ ...welcome[0], actions: [{ id: 'clean' }] }], cfg).state;
     expect(s.pot).toBe(potBefore - 25 + s.log[0].homes[0].income - s.log[0].homes[0].upkeep);
+    expect(s.log[0].spend).toBe(25 + s.log[0].homes[0].upkeep);
+    expect(s.pot).toBe(potBefore + s.log[0].homes[0].income - s.log[0].spend);
     expect(s.homes[0].cleanliness).toBe(80 - 15 * (s.log[0].homes[0].results.filter((r) => r.status === 'success').length));
   });
   it('rejects upgrades past max level', () => {

@@ -38,6 +38,7 @@ interface RunResult {
   finalRating: number; // 0 = never rated
   hospitalityLevel: number;
   homeLevel: number;
+  rooms: number;
   challengesResolved: number;
 }
 
@@ -92,6 +93,7 @@ function runOnce(cfg: GameConfig, group: GroupId, policyId: PolicyId, seed: numb
     finalRating: ratingOf(cfg, state.homes[0]) ?? 0,
     hospitalityLevel: hospitalityInfo(cfg, state.hospitalityXp).level,
     homeLevel: state.homes[0].level,
+    rooms: state.homes[0].rooms,
     challengesResolved,
   };
 }
@@ -125,9 +127,9 @@ function main(): void {
 
   // ---- CSV dump ------------------------------------------------------------
   mkdirSync(join(process.cwd(), 'sim', 'results'), { recursive: true });
-  const csvHeader = 'policy,group,seed,pot,income,spend,upkeep,stays,skipped,cancelled,avgRating,finalRating,hospitality,homeLevel,challenges';
+  const csvHeader = 'policy,group,seed,pot,income,spend,upkeep,stays,skipped,cancelled,avgRating,finalRating,hospitality,homeLevel,rooms,challenges';
   const csvLines = results.map((r) =>
-    [r.policy, r.group, r.seed, r.pot, r.income, r.spend, r.upkeep, r.totalStays, r.skipped, r.cancelled, r.avgRating.toFixed(2), r.finalRating.toFixed(2), r.hospitalityLevel, r.homeLevel, r.challengesResolved].join(',')
+    [r.policy, r.group, r.seed, r.pot, r.income, r.spend, r.upkeep, r.totalStays, r.skipped, r.cancelled, r.avgRating.toFixed(2), r.finalRating.toFixed(2), r.hospitalityLevel, r.homeLevel, r.rooms, r.challengesResolved].join(',')
   );
   writeFileSync(join(process.cwd(), 'sim', 'results', csvFile), [csvHeader, ...csvLines].join('\n'));
 
@@ -144,6 +146,7 @@ function main(): void {
       finalRating: mean(rs.map((r) => r.finalRating)),
       hospitality: mean(rs.map((r) => r.hospitalityLevel)),
       homeLevel: mean(rs.map((r) => r.homeLevel)),
+      rooms: mean(rs.map((r) => r.rooms)),
       incomeMin: Math.min(...rs.map((r) => r.income)),
       incomeMax: Math.max(...rs.map((r) => r.income)),
     };
@@ -156,12 +159,12 @@ function main(): void {
   lines.push('Money figures are coins. "Income" is gross earnings over 60 days; "Pot" is what remains after actions, challenges and upkeep. avgRating is the mean daily rating over the last 30 days.', '');
 
   lines.push('## Play styles x groups (spec 5.11: careless / sensible / optimal)', '');
-  lines.push('| Group | Style | Income | Pot | Upkeep | Stays | avg rating | Hosp. level | Home level |');
-  lines.push('| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |');
+  lines.push('| Group | Style | Income | Spend | Pot | Upkeep | Stays | avg rating | Hosp. level | Home level | Rooms |');
+  lines.push('| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |');
   for (const group of groups) {
     for (const style of styleIds) {
       const a = agg(group, style);
-      lines.push(`| ${group} | ${label(style)} | ${fmt(a.income)} | ${fmt(a.pot)} | ${fmt(a.upkeep)} | ${fmt(a.stays, 1)} | ${a.avgRating ? fmt(a.avgRating, 2) : 'New'} | ${fmt(a.hospitality, 1)} | ${fmt(a.homeLevel, 1)} |`);
+      lines.push(`| ${group} | ${label(style)} | ${fmt(a.income)} | ${fmt(a.spend)} | ${fmt(a.pot)} | ${fmt(a.upkeep)} | ${fmt(a.stays, 1)} | ${a.avgRating ? fmt(a.avgRating, 2) : 'New'} | ${fmt(a.hospitality, 1)} | ${fmt(a.homeLevel, 1)} | ${fmt(a.rooms, 1)} |`);
     }
   }
   lines.push('');

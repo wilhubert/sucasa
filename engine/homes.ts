@@ -32,6 +32,8 @@ export function createHome(
     comfort: cfg.home.initial.comfort,
     fame: cfg.home.initial.fame,
     totalStays: 0,
+    rooms: 0,
+    actionCounts: {},
     reviews: [],
     ratingAdjustments: [],
   };

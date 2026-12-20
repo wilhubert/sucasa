@@ -3,6 +3,7 @@
 import type { GameConfig } from './config';
 import type { EventId, GroupId, HomeState, Review, SegmentId, StayResult } from './types';
 import { makeReview, ratingOf } from './reviews';
+import { personaById, personaFit } from './personas';
 
 /** Star factor: 0.85 for New homes, otherwise 0.7 + 0.1 * rating. [spec 5.5] */
 export function starFactor(cfg: GameConfig, rating: number | null): number {
@@ -43,13 +44,16 @@ export function priceRatioFor(rate: number, effectiveBudget: number): number {
 /**
  * Fit gates from spec 5.5 step 2: rating (or unrated status), cleanliness,
  * comfort. Also blocks premium segments from suspiciously cheap homes.
+ * A difficult guest (persona booking off their beaten path, not soothed by
+ * matching decor/upgrades) additionally demands a higher proven rating.
  * An empty list means the guest is a potential fit.
  */
 export function guestBlockers(
   cfg: GameConfig,
   home: HomeState,
   segment: SegmentId,
-  eventId: EventId
+  eventId: EventId,
+  personaId?: string
 ): string[] {
   const seg = cfg.segments[segment];
   const rating = ratingOf(cfg, home);
@@ -71,6 +75,18 @@ export function guestBlockers(
       blockers.push('price looks too good to be true');
     }
   }
+
+  if (cfg.personas && personaById(cfg, personaId)) {
+    const fit = personaFit(cfg, home, personaId);
+    if (fit.mismatched && !fit.soothed) {
+      const threshold = cfg.personas.mismatchRatingThreshold;
+      if (rating === null) {
+        blockers.push('wants a proven home before booking off the beaten path');
+      } else if (rating < threshold) {
+        blockers.push(`picky off-type guest: rating below ${threshold}`);
+      }
+    }
+  }
   return blockers;
 }
 
@@ -80,6 +96,7 @@ export interface AttemptStayInput {
   home: HomeState;
   segment: SegmentId;
   eventId: EventId;
+  personaId?: string;
 }
 
 /**
@@ -87,16 +104,16 @@ export interface AttemptStayInput {
  * mutating the home; the caller (tick) applies income, wear, and the review.
  */
 export function attemptStay(cfg: GameConfig, input: AttemptStayInput): StayResult {
-  const { home, segment, eventId, day, seed } = input;
-  const blockers = guestBlockers(cfg, home, segment, eventId);
+  const { home, segment, eventId, day, seed, personaId } = input;
+  const blockers = guestBlockers(cfg, home, segment, eventId, personaId);
   if (blockers.length > 0) {
-    return { guestSegment: segment, status: 'cancelled', reason: blockers.join('; '), income: 0 };
+    return { guestSegment: segment, personaId, status: 'cancelled', reason: blockers.join('; '), income: 0 };
   }
 
   const effectiveBudget = effectiveBudgetFor(cfg, home, segment, eventId);
   const ratio = priceRatioFor(home.rate, effectiveBudget);
   if (home.rate > effectiveBudget) {
-    return { guestSegment: segment, status: 'skipped', reason: 'rate above guest budget', income: 0 };
+    return { guestSegment: segment, personaId, status: 'skipped', reason: 'rate above guest budget', income: 0 };
   }
 
   const rating = ratingOf(cfg, home);
@@ -108,6 +125,17 @@ export function attemptStay(cfg: GameConfig, input: AttemptStayInput): StayResul
     income += bonus.amount;
   }
 
-  const review: Review = makeReview(cfg, seed, home, segment, eventId, ratio, day);
-  return { guestSegment: segment, status: 'success', income, review };
+  const { penalty, soothed } = personaFit(cfg, home, personaId);
+  const review: Review = makeReview(
+    cfg,
+    seed,
+    home,
+    segment,
+    eventId,
+    ratio,
+    day,
+    { soothed, penalty },
+    personaId
+  );
+  return { guestSegment: segment, personaId, status: 'success', income, review };
 }

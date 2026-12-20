@@ -22,12 +22,21 @@ export function amenitiesForDay(cfg: GameConfig, home: HomeState, eventId: Event
   return home.amenities + cfg.events[eventId].amenityDelta;
 }
 
+/** How a persona related to the home for this stay (from personaFit). */
+export interface PersonaMood {
+  /** True when matching decor/upgrades made an off-type booking feel at home. */
+  soothed: boolean;
+  /** Review score penalty for a difficult (mismatched, unsoothed) guest. */
+  penalty: number;
+}
+
 export function scoreReview(
   cfg: GameConfig,
   home: HomeState,
   segment: SegmentId,
   eventId: EventId,
-  priceRatio: number
+  priceRatio: number,
+  personaMood?: PersonaMood
 ): { score: number; breakdown: ReviewBreakdown } {
   const seg = cfg.segments[segment];
   const noise = noiseForDay(cfg, home, eventId);
@@ -40,9 +49,17 @@ export function scoreReview(
   const priceValue = priceValueFor(cfg, priceRatio);
   const suspicious = priceRatio < cfg.review.suspicion.priceRatio;
   const suspicion = suspicious ? -cfg.review.suspicion.scorePenalty : 0;
+  const personaPenalty = personaMood?.penalty ?? 0;
+  // 0 = difficult guest won over by decor; negative = difficult and unsoothed.
+  const mismatch = personaMood
+    ? personaMood.soothed
+      ? 0
+      : -personaPenalty
+    : undefined;
 
   const raw =
-    cfg.review.base + cleanliness + comfort + amenityPart + noisePart + priceValue + suspicion;
+    cfg.review.base + cleanliness + comfort + amenityPart + noisePart + priceValue + suspicion -
+    personaPenalty;
   const score = Math.max(cfg.review.clamp.min, Math.min(cfg.review.clamp.max, raw));
 
   return {
@@ -54,6 +71,7 @@ export function scoreReview(
       noise: noisePart,
       priceValue,
       suspicion,
+      ...(mismatch !== undefined ? { mismatch } : {}),
       total: score,
     },
   };
@@ -85,12 +103,15 @@ export function makeReview(
   segment: SegmentId,
   eventId: EventId,
   priceRatio: number,
-  day: number
+  day: number,
+  personaMood?: PersonaMood,
+  personaId?: string
 ): Review {
-  const { score, breakdown } = scoreReview(cfg, home, segment, eventId, priceRatio);
+  const { score, breakdown } = scoreReview(cfg, home, segment, eventId, priceRatio, personaMood);
   return {
     day,
     guestSegment: segment,
+    ...(personaId ? { personaId } : {}),
     score,
     comment: reviewComment(cfg, breakdown, seed, day),
     breakdown,

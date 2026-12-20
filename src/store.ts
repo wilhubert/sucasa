@@ -11,7 +11,15 @@ export function loadGame(): GameState | null {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return null;
-    return JSON.parse(raw) as GameState;
+    const state = JSON.parse(raw) as GameState;
+    // v0.3 migration: homes gain `rooms` and `actionCounts` mid-prototype.
+    // v0.4: `decorTags` (gameplay tags from placed decor) default to none.
+    for (const home of state.homes ?? []) {
+      if (home.rooms === undefined) home.rooms = 0;
+      if (home.actionCounts === undefined) home.actionCounts = {};
+      if (home.decorTags === undefined) home.decorTags = [];
+    }
+    return state;
   } catch {
     return null;
   }

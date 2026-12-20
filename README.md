@@ -20,13 +20,13 @@ use the seeded fallback table; Open-Meteo and OSM integration come later
 
 ```bash
 npm install
-npm run dev       # text-only prototype at http://localhost:5173
-npm test          # 49 engine unit tests
+npm run dev       # responsive prototype at http://localhost:5173
+npm test          # 77 engine unit tests + 7 registry tests + 4 app flow smoke tests
 npm run build     # type-check + production build
 npm run sim       # regenerate the 60-day simulation report data
 ```
 
-The prototype saves to browser localStorage. "Start a new game" wipes it.
+The prototype saves to browser localStorage (game, decor, waves, home-base spot). "Start over" wipes it.
 
 ## Layout
 
@@ -34,20 +34,28 @@ The prototype saves to browser localStorage. "Start a new game" wipes it.
 | --- | --- |
 | `engine/` | Pure rules engine: no I/O, no DOM, deterministic and seeded. The future server-side daily tick imports this as-is. |
 | `engine/config.ts` | Every number from spec section 5, tagged `[spec]` or `[placeholder]`. Tuning means editing this file, nothing else. |
+| `engine/personas.ts` | Named-guest persona layer: weighted house picks per archetype, a ~15% off-type booking chance, and the difficult-guest rules (stricter rating gate + review penalty, soothed by matching decor/upgrades). Data-driven via the optional `config.personas` section; inactive when no registry is injected, so the simulation runs the segment-only path. |
 | `engine/*.test.ts` | Unit tests, including guards that the spec numbers stay put. |
 | `sim/` | 60-day simulation: 4 hidden groups × careless/sensible/optimal players, plus a pricing-strategy dominance sweep. |
-| `src/` | Text-only React UI styled with the wireframe stylesheet (greyscale + one accent, 390x844 frames): A/B/C onboarding screens, tabbed daily flow (Overview, Guesthouse, Reviews, Manage), End-of-day overlay with tomorrow teaser, first-day guided steps, dashed `.ph` picture placeholders where real illustration goes later. |
+| `tailwind.config.js` | The "SuCasa — Ocean & Warm Stone" design system (colors, Boogaloo/Capriola/Sono type, 4px spacing, motion tokens) extracted from the design screens. |
+| `src/` | Responsive React UI (one layout per screen, mobile-first with `md:` desktop variants): Join / Choose guesthouse onboarding, Crew Map (geolocation, live friend times via `Intl.DateTimeFormat`, client-side distance math), Overview, Your Guesthouse (interactive decoration scene), Manage, Reviews, End of day, Welcome back. All screens share the engine's `GameState`; decor, waves and the player's spot persist in localStorage. |
+| `src/data/guests.ts` | The 40-guest persona registry (8 archetypes × 5 guests): avatars from `public/images/personas/`, origin cities, stay lengths, per-guesthouse booking weights, likes and review quotes. Injected into the engine as `GAME_CONFIG`; arrivals, stays and reviews then carry `personaId`s the screens render. |
+| `src/app.smoke.test.tsx` | jsdom smoke test walking the full player flow. |
 | `docs/simulation-report.md` | Simulation findings, the v0.1 → v0.2 tuning rationale, and remaining balance issues. |
 
 ## Key results so far
 
 See [docs/simulation-report.md](docs/simulation-report.md). Short version: with
 the spec's own numbers the rating pins at 5.0 and "price just under budget"
-dominates; two config tweaks (review base 1.5 → 1.2, amenities cap 15 → 10) fix
-both, and the four hidden groups land within ~21% of each other under optimal
-play. Remaining known issues (loose economy, Heritage death-spiral risk for
-cautious players, linear action spam) are listed in the report with proposed
-fixes for the next pass.
+dominates; the v0.2 config tweaks (review base 1.5 → 1.2, amenities cap 15 → 10)
+fixed both. The v0.3 economy pass then made spending matter: maintenance costs
+scale with home level, per-group growth purchases (rooms / sites / restoration
+projects) are the real coin sink and are gated by home level so upgrades become
+the growth path, and soundproofing has logarithmic returns with a per-group
+noise floor so Pristine's weakness survives optimisation. Under optimal play
+the four groups land within ~14% of each other. The top remaining issue is
+Heritage for cautious players (upkeep ramp / rescue valve), listed in the
+report with the other open items.
 
 ## Next steps (per the spec's build order)
 

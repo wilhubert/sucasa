@@ -1,132 +1,202 @@
-// Wireframe 5 End of day: recap, optional postcard prompt, tomorrow teaser,
-// daily reminder setting.
+// End of day (design: end_of_day_mobile + end_of_day_desktop). Recap,
+// optional postcard, tomorrow teaser. Single column on mobile; on desktop
+// the recap and postcard sit left, the teaser and CTA right.
 
 import { useState } from 'react';
 import { CONFIG } from '../../engine/config';
-import type { DayLog, EventId, GameState } from '../../engine/types';
-import { previewDay } from '../../engine/tick';
-import { Stars } from '../components/bits';
-import { eventDescription } from './shared';
+import type { DayLog, DayPreview, GameState, StayResult } from '../../engine/types';
+import { Button, Icon, Page, Stars } from '../ui/bits';
+import { archetypeLabelOf, guestById } from '../data/guests';
 
 export function EndOfDay({
   state,
   log,
+  preview,
+  playerName,
+  locationLabel,
   onSendPostcard,
   onClose,
 }: {
   state: GameState;
   log: DayLog;
+  preview: DayPreview;
+  playerName: string;
+  locationLabel: string;
   onSendPostcard: (text: string) => void;
   onClose: () => void;
 }) {
   const home = state.homes[0];
   const homeLog = log.homes.find((h) => h.homeId === home.id);
-  const tomorrow = previewDay(state, CONFIG);
-  const [postcard, setPostcard] = useState('');
+  const [note, setNote] = useState('');
   const [sent, setSent] = useState(false);
 
-  const successes = homeLog?.results.filter((r) => r.status === 'success') ?? [];
-  const failures = homeLog?.results.filter((r) => r.status !== 'success') ?? [];
-  const tomorrowEventId = tomorrow.eventId as EventId;
+  const guests = homeLog?.results.filter((r) => r.status === 'success').length ?? 0;
+  const tomorrowEvent = CONFIG.events[preview.eventId];
+  // The day's best-reviewed guest, for the highlight quote.
+  const successes = (homeLog?.results ?? []).filter(
+    (r) => r.status === 'success' && r.review !== undefined
+  );
+  const topStay = successes.reduce<StayResult | undefined>(
+    (best, r) => (!best || (r.review?.score ?? 0) > (best.review?.score ?? 0) ? r : best),
+    undefined
+  );
+  const topPersona = guestById(topStay?.personaId);
 
   return (
-    <div className="overlay" role="dialog" aria-label="End of day">
-      <div className="card col me">
-        <h2>Day {log.day} recap</h2>
-        {successes.length === 0 && <p className="m" style={{ margin: 0 }}>No guests stayed today.</p>}
-        {successes.map((r, i) => (
-          <div key={i}>
-            <div className="sp">
-              <b>{CONFIG.segments[r.guestSegment].label}</b>
-              <span>{r.income} coins</span>
+    <Page maxW="md:max-w-5xl">
+      <header className="flex items-center justify-between">
+        <div>
+          <span className="font-body text-label-sm text-light-primary">Day {log.day} · SuCasa</span>
+          <h1 className="font-headline text-headline-lg-mobile md:text-headline-lg text-light-on-surface">
+            Good night, {playerName}
+          </h1>
+        </div>
+        <span className="px-gutter-md md:px-gutter-lg py-gutter-xs rounded-full bg-light-secondary-container text-light-on-secondary-container font-body text-label-sm md:text-label-lg">
+          Day wrapped
+        </span>
+      </header>
+
+      <main className="flex flex-col gap-gutter-lg md:grid md:grid-cols-[1.15fr_1fr] md:gap-gutter-xl md:items-start">
+        {/* Left: recap & postcard */}
+        <div className="flex flex-col gap-gutter-lg">
+          <section className="rounded-xl bg-light-surface-container-lowest p-gutter-lg md:p-gutter-xl shadow-sm border border-light-outline-variant/40 flex flex-col gap-gutter-md">
+            <h2 className="font-headline text-headline-md text-light-on-surface">Today's recap</h2>
+            <div className="grid grid-cols-3 gap-gutter-sm md:gap-gutter-md">
+              <div className="rounded-lg bg-light-surface-container-low p-gutter-sm md:p-gutter-md text-center">
+                <div className="font-mono text-mono-md text-light-on-surface tabular-nums">
+                  {guests}
+                </div>
+                <div className="font-body text-label-sm text-light-on-surface-variant">
+                  Guests hosted
+                </div>
+              </div>
+              <div className="rounded-lg bg-light-surface-container-low p-gutter-sm md:p-gutter-md text-center">
+                <div className="font-mono text-mono-md text-success tabular-nums">
+                  +{homeLog?.income ?? 0}
+                </div>
+                <div className="font-body text-label-sm text-light-on-surface-variant">
+                  Coins earned
+                </div>
+              </div>
+              <div className="rounded-lg bg-light-surface-container-low p-gutter-sm md:p-gutter-md text-center">
+                <div className="font-mono text-mono-md text-light-primary tabular-nums">
+                  {preview.rating !== null ? preview.rating.toFixed(1) : 'New'}
+                </div>
+                <div className="font-body text-label-sm text-light-on-surface-variant">
+                  Rating
+                </div>
+              </div>
             </div>
-            {r.review && (
-              <div className="sp">
-                <Stars value={r.review.score} />
-                <span className="m">“{r.review.comment}”</span>
+            {topStay && topStay.review && topPersona && (
+              <div className="flex items-center gap-gutter-md rounded-lg bg-light-surface-container-low p-gutter-md">
+                <img
+                  src={topPersona.avatar}
+                  alt={topPersona.name}
+                  className="w-12 h-12 rounded-full object-cover shrink-0"
+                />
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-baseline gap-gutter-xs">
+                    <span className="font-body text-label-sm text-light-on-surface-variant">
+                      Today's highlight · {topPersona.name}
+                    </span>
+                    <span className="px-gutter-sm py-gutter-xs rounded-full bg-light-secondary-container text-light-on-secondary-container font-body text-label-sm">
+                      {archetypeLabelOf(topPersona)}
+                    </span>
+                  </div>
+                  <p className="font-body text-body-sm md:text-body-md text-light-on-surface-variant text-pretty mt-gutter-xs">
+                    "{topStay.review.score >= 4
+                      ? topPersona.reviewTemplates.positive
+                      : topPersona.reviewTemplates.negative}"
+                  </p>
+                  <Stars value={topStay.review.score} />
+                </div>
               </div>
             )}
-          </div>
-        ))}
-        {failures.length > 0 && (
-          <span className="m">
-            {failures.map((r, i) => (
-              <span key={i}>
-                {CONFIG.segments[r.guestSegment].label}: {r.reason}.{' '}
+            <div className="flex items-center justify-between px-gutter-xs">
+              <span className="font-body text-body-sm text-light-on-surface-variant">
+                Spent {log.spend - (homeLog?.upkeep ?? 0)} · upkeep {homeLog?.upkeep ?? 0}
               </span>
-            ))}
-          </span>
-        )}
-        <div className="sp">
-          <span>Income</span>
-          <b>{homeLog?.income ?? 0}</b>
-        </div>
-        <div className="sp">
-          <span>Spent</span>
-          <b>{log.spend}</b>
-        </div>
-        <div className="sp">
-          <span>Pot now</span>
-          <b>{log.potAfter} coins</b>
-        </div>
-        {log.hospitalityXpGained > 0 && (
-          <div className="sp">
-            <span>Hospitality</span>
-            <b>+{log.hospitalityXpGained} xp</b>
-          </div>
-        )}
-        {log.challenges.map((c) => (
-          <span className="m" key={c.type}>
-            Challenge {CONFIG.challenges.table[c.type].label}: answered with {c.response} ({c.cost} coins,{' '}
-            {c.rewardCoins > 0 ? `+${c.rewardCoins} coins` : `${c.rewardRating > 0 ? '+' : ''}${c.rewardRating} rating`}
-            ).
-          </span>
-        ))}
-        {log.seasonEnded && <b>The season finished — a scrapbook page was added to your keepsakes.</b>}
+              <span className="font-mono text-mono-sm text-light-on-surface tabular-nums">
+                Pot {log.potAfter}
+              </span>
+            </div>
+          </section>
 
-        <h2>Send a postcard</h2>
-        {sent ? (
-          <span className="m">Postcard sent. Thanks for sharing.</span>
-        ) : (
-          <>
+          <section className="rounded-xl bg-light-surface-container-lowest p-gutter-lg md:p-gutter-xl border border-light-outline-variant/40 shadow-sm flex flex-col gap-gutter-md">
+            <div className="flex items-center justify-between">
+              <h2 className="font-headline text-headline-md text-light-on-surface">
+                Send a postcard to the crew?
+              </h2>
+              <span className="font-body text-label-sm text-light-on-surface-variant">
+                Optional
+              </span>
+            </div>
             <textarea
-              value={postcard}
-              onChange={(e) => setPostcard(e.target.value)}
+              rows={3}
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
               placeholder="A line about today's guest, the weather, or a tip..."
-              rows={2}
+              className="w-full rounded-lg border border-light-outline-variant bg-light-surface-container-low px-gutter-md py-gutter-sm font-body text-body-sm md:text-body-md text-light-on-surface placeholder:text-light-on-surface-variant focus:border-light-primary focus:ring-light-primary"
             />
-            <div className="row">
-              <button
-                disabled={postcard.trim().length === 0}
+            <div className="flex items-center justify-between gap-gutter-sm">
+              {sent ? (
+                <span className="font-body text-body-sm text-success">
+                  Postcard tucked in the crew's mailbox.
+                </span>
+              ) : (
+                <span />
+              )}
+              <Button
+                variant="secondary"
+                disabled={note.trim().length === 0 || sent}
+                className="ml-auto"
                 onClick={() => {
-                  onSendPostcard(postcard.trim());
-                  setPostcard('');
+                  onSendPostcard(note.trim());
                   setSent(true);
+                  setNote('');
                 }}
               >
-                Send postcard
-              </button>
-              <span className="m">Optional — never required.</span>
+                <span className="font-body text-label-lg">{sent ? 'Sent' : 'Send postcard'}</span>
+              </Button>
             </div>
-          </>
-        )}
-
-        <h2>Tomorrow</h2>
-        <div className="sp">
-          <b>{CONFIG.events[tomorrowEventId].label}</b>
-          <span className="m">{eventDescription(tomorrowEventId, CONFIG)}</span>
+          </section>
         </div>
-        <span className="m">
-          {tomorrow.arrivals.length > 0
-            ? `Arriving: ${tomorrow.arrivals.map((a) => CONFIG.segments[a.segment].label.toLowerCase()).join(', ')}.`
-            : 'A quiet day — nobody arriving yet.'}
-        </span>
-        <span className="m">Daily reminders arrive with the online version.</span>
 
-        <button className="pri wide" onClick={onClose}>
-          See you tomorrow
-        </button>
-      </div>
-    </div>
+        {/* Right: tomorrow teaser & CTA */}
+        <aside className="flex flex-col gap-gutter-lg">
+          <section className="rounded-xl bg-light-surface-container-low p-gutter-lg md:p-gutter-xl border border-light-outline-variant/40 flex flex-col gap-gutter-md">
+            <h2 className="font-headline text-headline-md text-light-on-surface">
+              Tomorrow in {locationLabel}
+            </h2>
+            <div className="flex items-center gap-gutter-sm md:gap-gutter-md text-light-on-surface-variant">
+              <Icon name="auto_awesome" className="text-light-primary text-lg md:text-xl" />
+              <span className="font-body text-body-sm md:text-body-md">
+                {tomorrowEvent.label} tomorrow
+              </span>
+            </div>
+            <div className="flex items-center gap-gutter-sm md:gap-gutter-md text-light-on-surface-variant">
+              <Icon name="luggage" className="text-light-tertiary text-lg md:text-xl" />
+              <span className="font-body text-body-sm md:text-body-md">
+                {preview.arrivals.length > 0
+                  ? `Arriving: ${preview.arrivals
+                      .map((a) => CONFIG.segments[a.segment].label.toLowerCase())
+                      .join(', ')}`
+                  : 'A quiet day—nobody arriving yet.'}
+              </span>
+            </div>
+            <div className="flex items-center gap-gutter-sm md:gap-gutter-md text-light-on-surface-variant">
+              <Icon name="notifications_active" className="text-lg md:text-xl" />
+              <span className="font-body text-body-sm md:text-body-md">
+                Daily reminders arrive with the online version.
+              </span>
+            </div>
+          </section>
+
+          <Button variant="primary" size="lg" className="w-full" onClick={onClose}>
+            <span className="font-body text-label-lg">Back to overview</span>
+          </Button>
+        </aside>
+      </main>
+    </Page>
   );
 }
