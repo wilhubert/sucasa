@@ -123,11 +123,22 @@ describe('app flow', () => {
     expect(firstPath?.getAttribute('d')).toMatch(/^M 92 123 Q 148 52 220 87$/);
     expect(screen.getByText('Terracotta Loft')).toBeTruthy();
 
-    // The GPS button drops the pin on the Vancouver preset.
+    // The GPS button drops the pin on the player's real position: a Utrecht
+    // fix snaps to Maya's exact city pin, label and time zone.
+    Object.defineProperty(window.navigator, 'geolocation', {
+      value: {
+        getCurrentPosition: (ok: (p: { coords: { latitude: number; longitude: number } }) => void) =>
+          ok({ coords: { latitude: 52.09, longitude: 5.12 } }),
+      },
+      configurable: true,
+    });
     fireEvent.click(screen.getByRole('button', { name: /Use my location/i }));
     await waitFor(() =>
-      expect(firstPath?.getAttribute('d')).toMatch(/^M 72 87 Q 148 52 220 87$/)
+      expect(firstPath?.getAttribute('d')).toMatch(/^M 220 87 Q 148 52 220 87$/)
     );
+    expect(screen.getByRole('button', { name: 'Your pin in Utrecht' })).toBeTruthy();
+    expect((screen.getByLabelText('Home base city') as HTMLSelectElement).value).toBe('Utrecht');
+    Reflect.deleteProperty(window.navigator, 'geolocation');
   });
 
   it('decorates a hotspot and persists the choice', () => {

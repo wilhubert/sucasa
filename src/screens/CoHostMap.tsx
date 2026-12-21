@@ -14,12 +14,11 @@ import {
   HOME_BASE_CITIES,
   IMAGES,
   UNLOCK_META,
-  VANCOUVER_SPOT,
   distanceKm,
+  fetchGpsSpot,
   formatDistance,
   hourDiffFrom,
   localTimeIn,
-  probeGeolocation,
   type CoHost,
   type YourSpot,
 } from '../cohosts';
@@ -86,12 +85,13 @@ export function CoHostMap({
     localStorage.setItem(WAVES_KEY, JSON.stringify([...next]));
   };
 
-  // The GPS button uses the browser's Geolocation API, then drops the pin on
-  // the Vancouver preset (per spec).
+  // The GPS button uses the browser's Geolocation API to drop the pin on the
+  // player's real position; when it is unavailable (denied, no GPS, timeout)
+  // the current spot is left untouched.
   const useGps = async () => {
     setLocating(true);
-    await probeGeolocation();
-    setSpot(VANCOUVER_SPOT);
+    const gps = await fetchGpsSpot();
+    if (gps) setSpot(gps);
     setLocating(false);
   };
 
@@ -386,13 +386,16 @@ export function CoHostMap({
             <div className="flex items-center gap-gutter-xs">
               <select
                 aria-label="Home base city"
-                value={HOME_BASE_CITIES.some((c) => c.label === spot.label) ? spot.label : ''}
+                value={spot.label}
                 onChange={(e) => {
                   const city = HOME_BASE_CITIES.find((c) => c.label === e.target.value);
                   if (city) setSpot(city);
                 }}
                 className="rounded-full bg-light-surface-container-low border border-light-outline-variant/60 pl-gutter-md pr-gutter-xl py-1 font-body text-label-sm text-light-on-surface focus:ring-2 focus:ring-light-primary focus:border-light-primary"
               >
+                {!HOME_BASE_CITIES.some((c) => c.label === spot.label) && (
+                  <option value={spot.label}>{spot.label}</option>
+                )}
                 {HOME_BASE_CITIES.map((c) => (
                   <option key={c.id} value={c.label}>
                     {c.label}

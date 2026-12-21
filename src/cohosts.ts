@@ -148,7 +148,6 @@ export interface YourSpot {
 const CITY_OF = (id: string) => HOME_BASE_CITIES.find((c) => c.id === id) ?? HOME_BASE_CITIES[0];
 
 export const DEFAULT_SPOT: YourSpot = CITY_OF('portland');
-export const VANCOUVER_SPOT: YourSpot = CITY_OF('vancouver');
 
 /** Neighborhood feel presets (co-host map display values + unlocks). */
 export const FEEL_PRESETS: {
@@ -203,21 +202,81 @@ export function hourDiffFrom(playerZone: string, otherZone: string, now: Date = 
 }
 
 /**
- * Ask the browser's built-in Geolocation API for permission/position. The map
- * pins and arc math use the fixed city presets (per spec), so this only tells
- * us whether location services are available — the caller then drops the pin
- * on the Vancouver preset.
+ * Cities we can pin exactly: the co-host cities plus the home-base presets.
+ * A GPS fix within SNAP_KM of one of these reuses its hand-tuned pin, label
+ * and time zone so the stylized map stays coherent.
  */
-export function probeGeolocation(): Promise<boolean> {
+const KNOWN_CITY_SPOTS: {
+  label: string;
+  lat: number;
+  lon: number;
+  timeZone: string;
+  pin: { left: number; top: number };
+  svg: { x: number; y: number };
+}[] = [
+  ...CO_HOSTS.map((m) => ({
+    label: m.city,
+    lat: m.lat,
+    lon: m.lon,
+    timeZone: m.timeZone,
+    pin: m.pin,
+    svg: m.svg,
+  })),
+  ...HOME_BASE_CITIES.map((c) => ({
+    label: c.label,
+    lat: c.lat,
+    lon: c.lon,
+    timeZone: c.timeZone,
+    pin: { ...c.pin },
+    svg: { ...c.svg },
+  })),
+];
+
+const SNAP_KM = 150;
+
+/**
+ * Project lat/lon onto the 400x300 SVG overlay of the illustrated map. The
+ * map is stylized, so this is a best-fit linear projection calibrated on the
+ * known city pins (least squares over the six fixed presets).
+ */
+function projectOntoMap(lat: number, lon: number): { x: number; y: number } {
+  return { x: Math.round(0.999 * lon + 195.27), y: Math.round(187.49 - 1.901 * lat) };
+}
+
+/** Build a home-base spot from GPS coordinates. */
+export function spotFromCoords(lat: number, lon: number): YourSpot {
+  const known = KNOWN_CITY_SPOTS.find((k) => distanceKm(lat, lon, k.lat, k.lon) <= SNAP_KM);
+  const timeZone = known
+    ? known.timeZone
+    : Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+  const label =
+    known?.label ?? timeZone.split('/').pop()?.replace(/_/g, ' ') ?? 'Your area';
+  const svg = known ? known.svg : projectOntoMap(lat, lon);
+  const pin = known ? known.pin : { left: (svg.x / 400) * 100, top: (svg.y / 300) * 100 };
+  // Unlocks are display chips on the map; borrow them from the nearest
+  // home-base preset so a custom spot still shows a sensible set.
+  const base = HOME_BASE_CITIES.reduce((best, c) =>
+    distanceKm(lat, lon, c.lat, c.lon) < distanceKm(lat, lon, best.lat, best.lon) ? c : best
+  );
+  return { label, lat, lon, timeZone, pin, svg, unlocks: base.unlocks };
+}
+
+/**
+ * Ask the browser's built-in Geolocation API for the player's position and
+ * translate it into a home-base spot on the illustrated map. Resolves to null
+ * when geolocation is unavailable, the permission prompt is denied, or the
+ * request times out — callers then keep the current spot.
+ */
+export function fetchGpsSpot(): Promise<YourSpot | null> {
   return new Promise((resolve) => {
     if (!('geolocation' in navigator)) {
-      resolve(false);
+      resolve(null);
       return;
     }
     navigator.geolocation.getCurrentPosition(
-      () => resolve(true),
-      () => resolve(false),
-      { timeout: 5000, maximumAge: 600_000 }
+      (pos) => resolve(spotFromCoords(pos.coords.latitude, pos.coords.longitude)),
+      () => resolve(null),
+      { timeout: 30_000, maximumAge: 600_000 }
     );
   });
 }
