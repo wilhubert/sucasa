@@ -1,12 +1,12 @@
-// Overview (design: overview_mobile + overview_desktop). Home screen with
-// postcards, progress, the collective's guesthouses, and invites. Merged into
-// one responsive layout: single column on phones, grids from md up.
+// Overview (design: overview_mobile + overview_desktop). Home screen with a
+// collapsible postcard inbox, compact progress, the collective's guesthouses,
+// and invites. Single column on phones, grids from md up.
 
 import { useState } from 'react';
 import { CONFIG } from '../../engine/config';
 import type { DayPreview, GameState } from '../../engine/types';
 import { hospitalityInfo } from '../../engine/hospitality';
-import { Button, Card, CoinPill, Icon, Page, ProgressBar } from '../ui/bits';
+import { Button, Card, Icon, Page } from '../ui/bits';
 import { CO_HOSTS, IMAGES } from '../cohosts';
 
 const ACCOMMODATION_IMAGE: Record<string, string> = {
@@ -65,8 +65,8 @@ export function Overview({
   const totalStays = state.homes.reduce((sum, h) => sum + h.totalStays, 0);
   const collectiveLevel = 1 + Math.floor(totalStays / 5);
   const collectiveFraction = (totalStays % 5) / 5;
-  const openChallenge = state.challenges.find((c) => !c.resolved);
   const [inviteCopied, setInviteCopied] = useState(false);
+  const [inboxOpen, setInboxOpen] = useState(false);
 
   const houseImage = ACCOMMODATION_IMAGE[home.accommodation] ?? IMAGES.treehut;
   const houseTitle = CONFIG.groups[home.group].accommodations.find(
@@ -113,119 +113,165 @@ export function Overview({
           </div>
         </div>
 
-        <div className="flex items-center gap-gutter-xs md:gap-gutter-md shrink-0">
-          <CoinPill coins={state.pot} showWord />
+        <div className="flex items-center gap-gutter-xs md:gap-gutter-sm shrink-0">
+          {/* Shared pot */}
+          <div className="inline-flex items-center gap-gutter-xs px-gutter-sm md:px-gutter-md py-gutter-xs md:py-gutter-sm rounded-full bg-light-surface-container-low border border-light-outline-variant/50 shadow-sm">
+            <Icon name="payments" fill className="text-title-md text-light-primary" />
+            <span className="font-mono text-mono-sm md:text-mono-md text-light-on-surface tabular-nums">
+              ${state.pot}
+            </span>
+          </div>
+
+          {/* Inbox toggle */}
+          <button
+            type="button"
+            aria-label="Open postcard inbox"
+            aria-expanded={inboxOpen}
+            aria-controls="postcard-inbox"
+            onClick={() => setInboxOpen(!inboxOpen)}
+            className="relative inline-flex items-center justify-center md:gap-gutter-xs w-10 h-10 md:w-auto md:px-gutter-md md:py-gutter-sm rounded-full bg-light-surface-container-lowest text-light-primary md:text-light-on-surface border border-light-outline-variant/60 shadow-sm hover:bg-light-surface-container transition-colors duration-state-change"
+          >
+            <Icon name="mail" className="text-title-md" />
+            <span className="hidden md:inline font-body text-label-lg">Inbox</span>
+            <span className="absolute md:static -top-1 -right-1 w-4 h-4 md:w-auto md:h-auto rounded-full bg-light-secondary md:bg-light-secondary-container md:px-1.5 md:py-0.5 text-light-on-secondary md:text-light-on-secondary-container font-mono text-[10px] md:text-mono-sm leading-none md:leading-normal flex items-center justify-center tabular-nums">
+              {postcards.length}
+            </span>
+          </button>
+
           <Button variant="neutral" aria-label="Open world map" onClick={onCoHostMap} className="!px-gutter-md">
             <Icon name="public" className="text-title-md text-light-tertiary" />
             <span className="hidden md:inline font-body text-label-lg">World map</span>
           </Button>
-          <Button variant="tertiary" onClick={copyInvite} className="hidden md:inline-flex">
+          <Button
+            variant="tertiary"
+            onClick={copyInvite}
+            className="hidden md:inline-flex"
+          >
             <Icon name="person_add" className="text-title-md" />
-            <span className="font-body text-label-lg">Invite a friend</span>
+            <span className="font-body text-label-lg">
+              {inviteCopied ? 'Invite link copied!' : 'Invite a co-host'}
+            </span>
           </Button>
         </div>
       </header>
 
       <main className="flex flex-col gap-gutter-lg md:gap-gutter-xl">
-        {/* Postcards: horizontal scroll on mobile, grid on desktop */}
-        <section aria-label="Postcard strip" className="flex flex-col gap-gutter-sm md:gap-gutter-md">
-          <div className="flex items-baseline justify-between">
-            <h2 className="font-headline text-headline-md text-light-on-surface">Postcards</h2>
-            <span className="font-body text-label-sm text-light-tertiary">
-              {postcards.length} waiting
-            </span>
-          </div>
-          <div className="flex gap-gutter-sm overflow-x-auto pb-gutter-xs md:grid md:grid-cols-3 md:gap-gutter-lg md:overflow-visible">
-            {postcards.map((p, i) => (
-              <article
-                key={i}
-                className={`shrink-0 w-64 md:w-auto rounded-xl p-gutter-md md:p-gutter-lg shadow-sm border border-light-outline-variant/40 flex flex-col justify-between gap-gutter-xs md:gap-gutter-sm ${
-                  i === 0 ? 'bg-light-surface-container-lowest' : 'bg-light-surface-container-low'
-                }`}
+        {/* Collapsible postcard inbox: all postcards live behind the toggle */}
+        {inboxOpen && (
+          <section
+            id="postcard-inbox"
+            aria-label="Postcard inbox"
+            className="rounded-xl bg-light-surface-container-lowest p-gutter-md md:p-gutter-lg shadow-md border border-light-outline-variant/60 flex flex-col gap-gutter-sm md:gap-gutter-md"
+          >
+            <div className="flex items-center justify-between gap-gutter-md">
+              <div className="flex items-center gap-gutter-sm">
+                <Icon name="mark_email_unread" className="text-title-md md:text-title-lg text-light-primary" />
+                <h2 className="font-headline text-headline-md text-light-on-surface">
+                  Postcard inbox
+                </h2>
+                <span className="font-body text-label-sm text-light-tertiary">
+                  {postcards.length} postcards
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setInboxOpen(false)}
+                className="inline-flex items-center gap-1 px-gutter-md py-1 rounded-full bg-light-surface-container-low text-light-on-surface-variant font-body text-label-sm hover:bg-light-surface-container transition-colors shrink-0"
               >
-                <header className="flex items-center justify-between gap-gutter-xs">
-                  <span
-                    className={`font-body text-title-md ${
-                      p.from.startsWith('Leo') ? 'text-light-tertiary' : 'text-light-on-surface'
-                    }`}
-                  >
-                    {p.from}
-                  </span>
-                  <span
-                    className={`font-mono text-mono-sm tabular-nums ${
-                      p.from.startsWith('Leo') ? 'text-light-tertiary' : 'text-light-on-surface-variant'
-                    }`}
-                  >
-                    {p.when}
-                  </span>
-                </header>
-                <p className="font-body text-body-sm md:text-body-md text-light-on-surface-variant text-pretty">
-                  {p.text}
-                </p>
-              </article>
-            ))}
-          </div>
-        </section>
+                <span>Close</span>
+                <Icon name="close" className="text-base" />
+              </button>
+            </div>
 
-        {/* Progress strip */}
+            <div className="grid gap-gutter-sm md:grid-cols-3 md:gap-gutter-md items-stretch">
+              {postcards.map((p, i) => {
+                const fromGuest = p.from.startsWith('Leo');
+                return (
+                  <article
+                    key={i}
+                    className={`rounded-lg md:rounded-xl p-gutter-sm md:p-gutter-md border border-light-outline-variant/40 flex flex-col justify-between gap-gutter-xs ${
+                      fromGuest ? 'bg-light-secondary-container/40' : 'bg-light-surface-container-low'
+                    }`}
+                  >
+                    <header className="flex items-center justify-between gap-gutter-xs">
+                      <span
+                        className={`font-body text-title-md ${
+                          fromGuest ? 'text-light-tertiary' : 'text-light-on-surface'
+                        }`}
+                      >
+                        {p.from}
+                      </span>
+                      <span
+                        className={`font-mono text-mono-sm tabular-nums ${
+                          fromGuest ? 'text-light-tertiary' : 'text-light-on-surface-variant'
+                        }`}
+                      >
+                        {p.when}
+                      </span>
+                    </header>
+                    <p className="font-body text-body-sm text-light-on-surface-variant text-pretty">
+                      {p.text}
+                    </p>
+                  </article>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
+        {/* Compact progress strip */}
         <section
           aria-label="Hospitality and collective progress"
-          className="grid grid-cols-2 md:grid-cols-3 gap-gutter-sm md:gap-gutter-lg items-stretch"
+          className="rounded-xl bg-light-surface-container-low px-gutter-md md:px-gutter-lg py-gutter-sm md:py-gutter-md border border-light-outline-variant/40 grid grid-cols-2 gap-gutter-md md:gap-gutter-xl items-center"
         >
-          <article className="rounded-xl bg-light-surface-container-low p-gutter-md md:p-gutter-lg shadow-sm flex flex-col justify-between gap-gutter-xs">
-            <span className="font-body text-label-sm text-light-on-surface-variant">
-              Your Hospitality
+          <div className="flex items-center gap-gutter-sm md:gap-gutter-md">
+            <span className="font-mono text-mono-sm text-light-primary bg-light-surface-container-lowest px-gutter-sm py-1 rounded-full border border-light-outline-variant/40 shrink-0 tabular-nums">
+              Hospitality Lv. {hospitality.level}
             </span>
-            <span className="font-headline text-headline-md text-light-primary tabular-nums">
-              Level {hospitality.level}
-            </span>
-            <ProgressBar
-              fraction={hospitality.xpIntoLevel / (hospitality.xpIntoLevel + hospitality.xpToNext)}
-            />
-            <span className="font-body text-body-sm text-light-on-surface-variant">
-              Next unlock: Hanging Fairy Lights
-            </span>
-          </article>
-
-          <article className="rounded-xl bg-light-surface-container-low p-gutter-md md:p-gutter-lg shadow-sm flex flex-col justify-between gap-gutter-xs">
-            <span className="font-body text-label-sm text-light-on-surface-variant">
-              Collective Level
-            </span>
-            <span className="font-headline text-headline-md text-light-tertiary tabular-nums">
-              Level {collectiveLevel}
-            </span>
-            <ProgressBar fraction={collectiveFraction} tone="tertiary" />
-            <span className="font-body text-body-sm text-light-on-surface-variant">
-              3 houses · {totalStays} guests hosted
-            </span>
-          </article>
-
-          <article className="col-span-2 md:col-span-1 rounded-xl bg-light-surface-container p-gutter-md md:p-gutter-lg shadow-sm flex flex-col justify-between gap-gutter-xs">
-            <div className="flex items-baseline justify-between">
-              <span className="font-body text-label-sm text-light-on-surface-variant">
-                The Charter
-              </span>
-              <span className="font-body text-label-sm text-light-primary">
-                {openChallenge ? 'Vote open' : 'Quiet week'}
+            <div className="flex-1 min-w-0 flex flex-col gap-1">
+              <div className="w-full h-1.5 md:h-2 rounded-full bg-light-surface-container-highest overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-light-primary"
+                  style={{
+                    width: `${
+                      hospitality.xpToNext
+                        ? (hospitality.xpIntoLevel / (hospitality.xpIntoLevel + hospitality.xpToNext)) * 100
+                        : 100
+                    }%`,
+                  }}
+                />
+              </div>
+              <span className="font-body text-label-sm text-light-on-surface-variant truncate">
+                Next unlock: Hanging Fairy Lights
               </span>
             </div>
-            <p className="font-body text-title-md text-light-on-surface">
-              {openChallenge
-                ? CONFIG.challenges.table[openChallenge.type].label
-                : 'Nothing to decide'}
-            </p>
-            <span className="font-body text-body-sm text-light-on-surface-variant">
-              {openChallenge
-                ? `Day ${openChallenge.deadlineDay} deadline · answer in Manage`
-                : 'Charter votes appear when your co-hosts need you.'}
+          </div>
+
+          <div className="flex items-center gap-gutter-sm md:gap-gutter-md">
+            <span className="font-mono text-mono-sm text-light-tertiary bg-light-surface-container-lowest px-gutter-sm py-1 rounded-full border border-light-outline-variant/40 shrink-0 tabular-nums">
+              Collective Lv. {collectiveLevel}
             </span>
-          </article>
+            <div className="flex-1 min-w-0 flex flex-col gap-1">
+              <div className="w-full h-1.5 md:h-2 rounded-full bg-light-surface-container-highest overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-light-tertiary"
+                  style={{ width: `${collectiveFraction * 100}%` }}
+                />
+              </div>
+              <span className="font-body text-label-sm text-light-on-surface-variant truncate">
+                {totalStays} guests hosted
+              </span>
+            </div>
+          </div>
         </section>
 
         {/* Guesthouses: stacked cards on mobile, grid on desktop */}
         <section aria-label="Collective guesthouses" className="flex flex-col gap-gutter-sm md:gap-gutter-md">
           <div className="flex items-baseline justify-between">
-            <h2 className="font-headline text-headline-md text-light-on-surface">Guesthouses</h2>
+            <h2 className="font-headline text-headline-md text-light-on-surface">
+              <span className="md:hidden">Guesthouses</span>
+              <span className="hidden md:inline">Collective guesthouses</span>
+            </h2>
             <span className="font-body text-label-sm text-light-on-surface-variant">3 active</span>
           </div>
 
@@ -305,11 +351,11 @@ export function Overview({
           </div>
         </section>
 
-        {/* Invite a friend */}
-        <section aria-label="Invite a friend">
+        {/* Invite a co-host (mobile; desktop lives in the header) */}
+        <section aria-label="Invite a co-host" className="md:hidden">
           <Card className="!bg-light-surface-container !p-gutter-lg flex items-center justify-between gap-gutter-md">
             <div>
-              <h3 className="font-body text-title-md text-light-on-surface">Invite a friend</h3>
+              <h3 className="font-body text-title-md text-light-on-surface">Invite a co-host</h3>
               <p className="font-body text-body-sm text-light-on-surface-variant">
                 3 spots open in your collective
               </p>

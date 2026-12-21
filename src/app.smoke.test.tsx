@@ -84,9 +84,12 @@ describe('app flow', () => {
     expect(screen.getByText("Today's recap")).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Back to overview/i }));
 
-    // Overview
-    expect(screen.getByText('Postcards')).toBeTruthy();
-    expect(screen.getByRole('heading', { name: 'Guesthouses' })).toBeTruthy();
+    // Overview: all postcards live behind the collapsible inbox toggle.
+    fireEvent.click(screen.getByRole('button', { name: /postcard inbox/i }));
+    expect(screen.getByText('Postcard inbox')).toBeTruthy();
+    expect(screen.getByText(/sent a cyclist couple your way/i)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Close/i }));
+    expect(screen.getByRole('heading', { name: /Guesthouses/i })).toBeTruthy();
     expect(screen.getByRole('button', { name: /Copy link/i })).toBeTruthy();
 
     // Co-host map reachable from overview
