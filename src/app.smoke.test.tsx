@@ -173,23 +173,6 @@ describe('app flow', () => {
     expect(screen.getByText("Today's recap")).toBeTruthy();
   });
 
-  it('renders the full 60-persona guest directory with portraits', () => {
-    render(<App />);
-    onboard();
-    fireEvent.click(screen.getByRole('button', { name: /Back to overview/i }));
-    fireEvent.click(screen.getByRole('button', { name: /Open the guest directory/i }));
-
-    expect(screen.getByText('Guest directory')).toBeTruthy();
-    expect(screen.getByText('60 guests · 12 archetypes')).toBeTruthy();
-    // Every persona's portrait renders, including the 20 new ones.
-    const imgs = document.querySelectorAll('img');
-    expect(imgs.length).toBe(60);
-    expect(screen.getByText('Diego')).toBeTruthy();
-    expect(screen.getByText('Paloma')).toBeTruthy();
-    expect(screen.getByText('Amara')).toBeTruthy();
-    expect(screen.getByText('Dev & Maya')).toBeTruthy();
-  });
-
   it('resolves a booking conflict: pass the runner-up to a co-host', () => {
     // Seed 5: two fitting couples compete for the exotic home's single slot.
     const state = injectSave(5);

@@ -24,7 +24,6 @@ import { Reviews } from './screens/Reviews';
 import { CoHostMap } from './screens/CoHostMap';
 import { EndOfDay } from './screens/EndOfDay';
 import { WelcomeBack } from './screens/WelcomeBack';
-import { GuestDirectory } from './screens/GuestDirectory';
 
 type View =
   | 'join'
@@ -37,7 +36,6 @@ type View =
   | 'manage'
   | 'reviews'
   | 'cohostmap'
-  | 'directory'
   | 'endofday';
 
 const NAME_KEY = 'sucasa-player-name-v1';
@@ -332,12 +330,7 @@ export default function App() {
           onManage={() => setView('manage')}
           onReviews={() => setView('reviews')}
           onCoHostMap={() => setView('cohostmap')}
-          onDirectory={() => setView('directory')}
         />
-      )}
-
-      {view === 'directory' && (
-        <GuestDirectory state={state} onBack={() => setView('overview')} />
       )}
 
       {view === 'house' && (

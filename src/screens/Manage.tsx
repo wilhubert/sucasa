@@ -1,6 +1,7 @@
-// Manage & grow (design: manage_mobile + manage_desktop). Nightly price,
-// suggested actions, more actions, co-host challenge, finish day. Two columns
-// on desktop, single column on mobile.
+// Manage & grow (design: manage_mobile + manage_desktop). Guesthouse levels,
+// nightly price, suggested actions, more actions, co-host challenge, finish
+// day. Levels/price/suggestions form the left column on desktop; more
+// actions, the challenge and finish sit in the right aside.
 
 import { useState } from 'react';
 import { CONFIG } from '../../engine/config';
@@ -51,6 +52,35 @@ function rewardText(outcome: { rewardCoins: number; rewardRating: number }): str
     );
   }
   return parts.length > 0 ? parts.join(' and ') : 'no reward';
+}
+
+/** One condition bar of the Guesthouse levels card (cleanliness/comfort/fame). */
+function LevelBar({
+  label,
+  value,
+  barColor,
+  textColor,
+}: {
+  label: string;
+  value: number;
+  barColor: string;
+  textColor: string;
+}) {
+  const pct = Math.max(0, Math.min(100, Math.round(value)));
+  return (
+    <div className="flex flex-col gap-gutter-xs">
+      <div className="flex items-center justify-between text-body-sm">
+        <span className="font-body text-light-on-surface">{label}</span>
+        <span className={`font-mono text-mono-sm tabular-nums ${textColor}`}>{pct}%</span>
+      </div>
+      <div className="w-full h-2 md:h-2.5 rounded-full bg-light-surface-container-high overflow-hidden">
+        <div
+          className={`h-full rounded-full ${barColor} transition-all duration-300`}
+          style={{ width: `${pct}%` }}
+        />
+      </div>
+    </div>
+  );
 }
 
 export function Manage({
@@ -112,6 +142,9 @@ export function Manage({
   // Headroom for a challenge answer, independent of the currently chosen one.
   const challengeHeadroom = state.pot - actionSpend;
 
+  const comfort = Math.max(0, Math.min(100, Math.round(home.comfort)));
+  const challengeChoice = openChallenge ? pending.challengeChoices[openChallenge.id] : undefined;
+
   return (
     <Page maxW="md:max-w-5xl">
       <header className="flex items-center justify-between gap-gutter-sm">
@@ -123,23 +156,57 @@ export function Manage({
             <span className="font-body text-label-sm text-light-primary">
               {houseTitle} · SuCasa
             </span>
-            <h1 className="font-headline text-headline-lg-mobile text-light-on-surface">
+            <h1 className="font-headline text-headline-lg-mobile md:text-headline-lg text-light-on-surface">
               Manage &amp; grow
             </h1>
           </div>
         </div>
-        <div className="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-light-secondary-container text-light-on-secondary-container">
-          <Icon name="savings" className="text-base" />
-          <span className="font-mono text-mono-sm tabular-nums">${state.pot}</span>
+        <div className="inline-flex items-center gap-gutter-xs md:gap-gutter-sm px-gutter-md md:px-gutter-lg py-gutter-xs md:py-gutter-sm rounded-full bg-light-secondary-container text-light-on-secondary-container">
+          <Icon name="savings" className="text-base md:text-lg" />
+          <span className="hidden md:inline font-body text-label-lg">Shared pot:</span>
+          <span className="font-mono text-mono-sm md:text-mono-md tabular-nums">${state.pot}</span>
         </div>
       </header>
 
-      <main className="flex flex-col gap-gutter-lg md:grid md:grid-cols-2 md:gap-gutter-xl md:items-start">
-        {/* Left: price + suggested */}
+      <main className="flex flex-col gap-gutter-lg md:grid md:grid-cols-[1.15fr_1fr] md:gap-gutter-xl md:items-start">
+        {/* Left: levels, price + suggested upgrades */}
         <div className="flex flex-col gap-gutter-lg">
-          <section className="rounded-xl bg-light-surface-container-lowest p-gutter-lg shadow-sm border border-light-outline-variant/40 flex flex-col gap-gutter-sm">
+          <section className="rounded-xl bg-light-surface-container-lowest p-gutter-lg md:p-gutter-xl shadow-sm border border-light-outline-variant/40 flex flex-col gap-gutter-sm md:gap-gutter-md">
             <div className="flex items-baseline justify-between">
-              <h2 className="font-body text-title-md text-light-on-surface">Nightly price</h2>
+              <h2 className="font-body text-title-md md:font-headline md:text-headline-md text-light-on-surface">
+                Guesthouse levels
+              </h2>
+              <span className="font-body text-label-sm text-light-on-surface-variant">
+                Lv. {home.level} {houseTitle}
+              </span>
+            </div>
+            <div className="flex flex-col gap-gutter-sm md:grid md:grid-cols-3 md:gap-gutter-md">
+              <LevelBar
+                label="Cleanliness"
+                value={home.cleanliness}
+                barColor="bg-light-primary"
+                textColor="text-light-primary"
+              />
+              <LevelBar
+                label="Comfort"
+                value={home.comfort}
+                barColor={comfort >= 75 ? 'bg-success' : 'bg-warning'}
+                textColor={comfort >= 75 ? 'text-success' : 'text-warning'}
+              />
+              <LevelBar
+                label="Fame"
+                value={home.fame}
+                barColor="bg-light-tertiary"
+                textColor="text-light-tertiary"
+              />
+            </div>
+          </section>
+
+          <section className="rounded-xl bg-light-surface-container-lowest p-gutter-lg md:p-gutter-xl shadow-sm border border-light-outline-variant/40 flex flex-col gap-gutter-sm md:gap-gutter-md">
+            <div className="flex items-baseline justify-between">
+              <h2 className="font-body text-title-md md:font-headline md:text-headline-md text-light-on-surface">
+                Nightly price
+              </h2>
               <span className="font-mono text-mono-md text-light-primary tabular-nums">
                 ${pending.rate}
               </span>
@@ -153,20 +220,22 @@ export function Manage({
               className="w-full accent-light-primary"
               aria-label="Nightly price"
             />
-            <p className="font-body text-body-sm text-light-on-surface-variant">{priceHint}</p>
+            <p className="font-body text-body-sm md:text-body-md text-light-on-surface-variant">
+              {priceHint}
+            </p>
           </section>
 
           <section className="flex flex-col gap-gutter-sm">
             <h2 className="font-headline text-headline-md text-light-on-surface">
               Suggested for you
             </h2>
-            {preview.suggestions.map((id) => (
+            {preview.suggestions.map((id, i) => (
               <ActionRow
                 key={id}
                 id={id}
                 home={home}
                 selected={pending.actions.has(id)}
-                highlighted
+                highlighted={i === 0}
                 potLeft={potLeft}
                 onToggle={() => toggleAction(id)}
               />
@@ -194,19 +263,28 @@ export function Manage({
           )}
         </div>
 
-        {/* Right: more-actions toggle, challenge, finish */}
+        {/* Right: more actions, challenge, finish */}
         <div className="flex flex-col gap-gutter-lg">
           <button
             type="button"
             onClick={() => setShowMore(!showMore)}
-            className="flex items-center justify-between rounded-xl bg-light-surface-container-low px-gutter-lg py-gutter-md"
+            className="flex items-center justify-between gap-gutter-md rounded-xl bg-light-surface-container-low px-gutter-lg py-gutter-md md:p-gutter-lg w-full text-left"
           >
-            <span className="font-body text-title-md text-light-on-surface">
-              {showMore ? 'Hide more actions' : 'More actions'}
+            <span className="min-w-0">
+              <span className="block font-body text-title-md text-light-on-surface">
+                {showMore ? 'Hide more actions' : 'More actions'}
+              </span>
+              <span className="hidden md:block font-body text-body-sm text-light-on-surface-variant">
+                Decorate treehut, house rules, local tips
+              </span>
             </span>
-            <span className="font-body text-label-sm text-light-primary">
+            <span className="font-body text-label-sm text-light-primary md:hidden">
               Decor · House rules
             </span>
+            <Icon
+              name={showMore ? 'expand_less' : 'chevron_right'}
+              className="text-light-primary hidden md:block shrink-0"
+            />
           </button>
 
           {amenityIssue ? (
@@ -270,45 +348,22 @@ export function Manage({
           ) : null}
 
           {openChallenge ? (
-            <section className="rounded-xl bg-light-surface-container-lowest p-gutter-lg border border-warning/30 flex flex-col gap-gutter-md">
+            <section className="rounded-xl bg-light-surface-container-lowest p-gutter-lg md:p-gutter-xl border border-warning/30 shadow-sm flex flex-col gap-gutter-md">
               <div className="flex items-start gap-gutter-md">
-                <div className="w-10 h-10 rounded-full bg-light-secondary-container text-warning flex items-center justify-center shrink-0">
+                <div className="w-10 h-10 md:w-11 md:h-11 rounded-full bg-light-secondary-container text-warning flex items-center justify-center shrink-0">
                   <Icon name="plumbing" />
                 </div>
                 <div>
                   <span className="font-body text-label-sm text-warning">Co-host challenge</span>
-                  <h2 className="font-body text-title-md text-light-on-surface">
+                  <h2 className="font-body text-title-md md:font-headline md:text-headline-md text-light-on-surface">
                     {CONFIG.challenges.table[openChallenge.type].label}
                   </h2>
-                  <p className="font-body text-body-sm text-light-on-surface-variant text-pretty mt-gutter-xs">
+                  <p className="font-body text-body-sm md:text-body-md text-light-on-surface-variant text-pretty mt-gutter-xs">
                     {CHALLENGE_BLURB[openChallenge.type]}
                   </p>
                 </div>
               </div>
-              <div className="flex flex-col gap-gutter-xs rounded-lg bg-light-surface-container-low p-gutter-md">
-                <span className="font-body text-label-sm text-light-on-surface-variant">
-                  What each answer does
-                </span>
-                <ul className="flex flex-col gap-gutter-xs font-body text-body-sm text-light-on-surface-variant">
-                  <li>
-                    <span className="text-light-on-surface">Help fully (${challengeOutcome('full')?.cost})</span>{' '}
-                    — the pot pays the full repair, your co-hosts get the full reward ({rewardText(challengeOutcome('full')!)}).
-                  </li>
-                  <li>
-                    <span className="text-light-on-surface">Patch (${challengeOutcome('patch')?.cost})</span>{' '}
-                    — half the cost, half the reward ({rewardText(challengeOutcome('patch')!)}).
-                  </li>
-                  <li>
-                    <span className="text-light-on-surface">Skip</span> — free, but the collective's
-                    rating takes a small hit ({challengeOutcome('ignore')?.rewardRating}).
-                  </li>
-                </ul>
-                <p className="font-body text-body-sm text-light-on-surface-variant">
-                  Answer by day {openChallenge.deadlineDay} — after that your co-hosts patch it by
-                  default.
-                </p>
-              </div>
-              <div className="grid grid-cols-3 gap-gutter-sm">
+              <div className="grid grid-cols-2 gap-gutter-sm">
                 <Button
                   variant="primary"
                   disabled={(challengeOutcome('full')?.cost ?? 0) > challengeHeadroom}
@@ -318,29 +373,10 @@ export function Manage({
                       challengeChoices: { ...pending.challengeChoices, [openChallenge.id]: 'full' },
                     })
                   }
-                  className={
-                    pending.challengeChoices[openChallenge.id] === 'full' ? 'opacity-80' : ''
-                  }
+                  className={challengeChoice === 'full' ? 'opacity-80' : ''}
                 >
-                  <span className="font-body text-label-sm">
+                  <span className="font-body text-label-lg">
                     Help (${challengeOutcome('full')?.cost})
-                  </span>
-                </Button>
-                <Button
-                  variant="neutral"
-                  disabled={(challengeOutcome('patch')?.cost ?? 0) > challengeHeadroom}
-                  onClick={() =>
-                    setPending({
-                      ...pending,
-                      challengeChoices: { ...pending.challengeChoices, [openChallenge.id]: 'patch' },
-                    })
-                  }
-                  className={
-                    pending.challengeChoices[openChallenge.id] === 'patch' ? 'opacity-80' : ''
-                  }
-                >
-                  <span className="font-body text-label-sm">
-                    Patch (${challengeOutcome('patch')?.cost})
                   </span>
                 </Button>
                 <Button
@@ -351,21 +387,21 @@ export function Manage({
                       challengeChoices: { ...pending.challengeChoices, [openChallenge.id]: 'ignore' },
                     })
                   }
-                  className={
-                    pending.challengeChoices[openChallenge.id] === 'ignore' ? 'opacity-80' : ''
-                  }
+                  className={challengeChoice === 'ignore' ? 'opacity-80' : ''}
                 >
-                  <span className="font-body text-label-sm">Skip</span>
+                  <span className="font-body text-label-lg">Skip</span>
                 </Button>
               </div>
-              <p className="font-body text-body-sm text-light-on-surface-variant">
-                {pending.challengeChoices[openChallenge.id]
-                  ? pending.challengeChoices[openChallenge.id] === 'full'
-                    ? `Full fix: $${challengeOutcome('full')?.cost} leaves the shared pot when the day ends.`
-                    : pending.challengeChoices[openChallenge.id] === 'patch'
-                      ? `Quick patch: $${challengeOutcome('patch')?.cost} leaves the shared pot when the day ends.`
-                      : `Skipping it — free, but the collective's rating takes a ${challengeOutcome('ignore')?.rewardRating} hit.`
-                  : `No answer yet — costs and rewards above apply when the day ends.`}
+              <p
+                className={`font-body text-body-sm ${
+                  challengeChoice === 'full' ? 'text-success' : 'text-light-on-surface-variant'
+                }`}
+              >
+                {challengeChoice === 'full'
+                  ? `Full repair funded — $${challengeOutcome('full')?.cost} leaves the pot when the day ends, ${rewardText(challengeOutcome('full')!)}.`
+                  : challengeChoice === 'ignore'
+                    ? `Skipped for today — your co-hosts will patch it themselves after day ${openChallenge.deadlineDay}.`
+                    : `No answer yet — help pays $${challengeOutcome('full')?.cost} from the pot, skipping is free but the collective's rating takes a ${challengeOutcome('ignore')?.rewardRating} hit. Answer by day ${openChallenge.deadlineDay}.`}
               </p>
             </section>
           ) : (
@@ -375,16 +411,6 @@ export function Manage({
               </p>
             </section>
           )}
-
-          <div className="rounded-xl bg-light-surface-container p-gutter-md flex items-center justify-between gap-gutter-md">
-            <span className="font-body text-body-sm text-light-on-surface-variant">
-              Selected actions and challenge costs are paid when the day ends, plus{' '}
-              ${CONFIG.groups[home.group].upkeepPerDay} daily upkeep.
-            </span>
-            <span className="font-mono text-mono-md text-light-primary tabular-nums shrink-0">
-              ${selectedSpend} · ${Math.max(0, potLeft)} left
-            </span>
-          </div>
 
           <Button variant="primary" size="lg" className="w-full" onClick={onFinishDay}>
             <span className="font-body text-label-lg">Finish day</span>
@@ -419,13 +445,15 @@ function ActionRow({
 
   return (
     <article
-      className={`rounded-xl bg-light-surface-container-lowest p-gutter-md flex items-center justify-between gap-gutter-md ${
-        highlighted && selected ? 'border border-light-primary/30' : 'border border-light-outline-variant/40'
+      className={`rounded-xl bg-light-surface-container-lowest p-gutter-md md:p-gutter-lg flex items-center justify-between gap-gutter-md ${
+        highlighted || selected
+          ? 'border border-light-primary/30'
+          : 'border border-light-outline-variant/40'
       }`}
     >
       <div className="flex items-center gap-gutter-md">
         <div
-          className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${
+          className={`w-10 h-10 md:w-11 md:h-11 rounded-full flex items-center justify-center shrink-0 ${
             selected
               ? 'bg-light-secondary-container text-light-on-secondary-container'
               : 'bg-light-surface-container-high text-light-on-surface'
@@ -457,7 +485,7 @@ function ActionRow({
         disabled={!check.ok || !affordable}
         onClick={onToggle}
         aria-pressed={selected}
-        className={`px-gutter-md py-gutter-xs rounded-full font-mono text-mono-sm tabular-nums shrink-0 transition-colors duration-state-change ${
+        className={`px-gutter-md md:px-gutter-lg py-gutter-xs md:py-gutter-sm rounded-full font-mono text-mono-sm tabular-nums shrink-0 transition-colors duration-state-change ${
           selected
             ? 'bg-light-surface-container-low text-success'
             : 'bg-light-primary text-light-on-primary disabled:bg-light-surface-container-high disabled:text-light-on-surface-variant'
