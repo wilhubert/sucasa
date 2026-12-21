@@ -1,5 +1,5 @@
 // Guest Directory: the full 60-persona roster with portraits, one section
-// per archetype. Also shows the crew's red-flag warnings, so hosts can
+// per archetype. Also shows your co-hosts' red-flag warnings, so hosts can
 // study who might apply next.
 
 import type { GameState } from '../../engine/types';
@@ -72,7 +72,7 @@ export function GuestDirectory({
                     {flagged.has(g.id) && (
                       <span className="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container-low border border-warning/50 text-light-primary font-body text-label-sm">
                         <Icon name="flag" className="text-sm" />
-                        crew warned
+                        co-hosts warned
                       </span>
                     )}
                   </article>

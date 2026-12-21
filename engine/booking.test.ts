@@ -26,7 +26,7 @@ function rules(): PersonaRules {
       { id: 'partyA', archetype: 'partyRisk', segment: 'couple', houses, likes: ['nightlife'] },
       { id: 'partyB', archetype: 'partyRisk', segment: 'couple', houses, likes: ['nightlife'] },
       { id: 'plainA', archetype: 'plain', segment: 'couple', houses, likes: [] },
-      // Wellness: the crew-standby referral pool.
+      // Wellness: the co-host standby referral pool.
       { id: 'zenA', archetype: 'wellness', segment: 'couple', houses, likes: ['quiet'] },
       // Event group with check-in requests.
       { id: 'groupA', archetype: 'eventGroup', segment: 'family', houses, likes: ['food'] },
@@ -224,7 +224,7 @@ describe('booking conflicts', () => {
 
     const { state: after, log } = playDay(
       state,
-      welcome({ conflictChoices: { [conflict.id]: { winnerId: winner.id, runnerUpToCrew: false } } }),
+      welcome({ conflictChoices: { [conflict.id]: { winnerId: winner.id, runnerUpToCoHost: false } } }),
       cfg
     );
     const homeLog = log.homes[0];
@@ -236,7 +236,7 @@ describe('booking conflicts', () => {
     expect(homeLog.results.some((r) => r.status === 'success' && r.personaId === preview.arrivals.find((a) => a.id === loserId)?.personaId)).toBe(false);
   });
 
-  it('sending the runner-up to the crew earns a crew assist and fame', () => {
+  it('sending the runner-up to a co-host earns a co-host assist and fame', () => {
     const cfg = twoCoupleCfg();
     const state = game(cfg);
     const preview = previewDay(state, cfg);
@@ -245,13 +245,13 @@ describe('booking conflicts', () => {
 
     const { state: after, log } = playDay(
       state,
-      welcome({ conflictChoices: { [conflict.id]: { winnerId, runnerUpToCrew: true } } }),
+      welcome({ conflictChoices: { [conflict.id]: { winnerId, runnerUpToCoHost: true } } }),
       cfg
     );
-    expect(after.crewAssists).toBe(CONFIG.booking.conflict.passToCrewAssists);
-    expect(log.homes[0].crewAssistsGained).toBe(CONFIG.booking.conflict.passToCrewAssists);
+    expect(after.coHostAssists).toBe(CONFIG.booking.conflict.passToCoHostAssists);
+    expect(log.homes[0].coHostAssistsGained).toBe(CONFIG.booking.conflict.passToCoHostAssists);
     expect(after.homes[0].fame).toBe(
-      state.homes[0].fame + famePerStay('exotic') + CONFIG.booking.conflict.passToCrewFame
+      state.homes[0].fame + famePerStay('exotic') + CONFIG.booking.conflict.passToCoHostFame
     );
   });
 
@@ -295,7 +295,7 @@ describe('red-flag screening and the turn-away fairness rule', () => {
     );
   });
 
-  it('turning away a red-flag guest costs no fame and flags them to the crew', () => {
+  it('turning away a red-flag guest costs no fame and flags them to your co-hosts', () => {
     const cfg = flaggedCfg();
     const state = game(cfg, 'apartment', 'pristine');
     const preview = previewDay(state, cfg);
@@ -304,9 +304,9 @@ describe('red-flag screening and the turn-away fairness rule', () => {
     const { state: after, log } = playDay(state, welcome({ declinedGuestIds: [victim.id] }), cfg);
     expect(log.homes[0].refusedFame ?? 0).toBe(0); // CONFIG.refusal.redFlagFamePenalty
     expect(after.flaggedPersonas).toContain(victim.personaId);
-    // The flag surfaces as a crew warning when that guest applies again.
+    // The flag surfaces as a co-host warning when that guest applies again.
     const warned = previewArrivals(cfg, 4242, 1, after.homes[0], after.flaggedPersonas);
-    expect(warned.filter((a) => a.crewWarned).map((a) => a.personaId)).toContain(victim.personaId);
+    expect(warned.filter((a) => a.coHostWarned).map((a) => a.personaId)).toContain(victim.personaId);
   });
 
   it('turning away a fair guest still costs the word-of-mouth penalty', () => {
@@ -322,7 +322,7 @@ describe('red-flag screening and the turn-away fairness rule', () => {
   });
 });
 
-describe('crew standby (last-minute cancellation + referral)', () => {
+describe('co-host standby (last-minute cancellation + referral)', () => {
   const cancelledCfg = () =>
     cfgWith({
       cancellationChance: 1,
@@ -330,14 +330,14 @@ describe('crew standby (last-minute cancellation + referral)', () => {
       arrivalWeights: { family: 0, businessTraveler: 0, budgetTraveler: 0 },
     });
 
-  it('an accepted referral fills the freed slot and earns crew fame', () => {
+  it('an accepted referral fills the freed slot and earns co-host fame', () => {
     const cfg = cancelledCfg();
     const state = game(cfg, 'apartment', 'pristine');
     const { state: after, log } = playDay(state, welcome({ acceptReferral: true }), cfg);
     const homeLog = log.homes[0];
     const referral = homeLog.results.find((r) => r.personaId === 'zenA');
     expect(referral?.status).toBe('success');
-    // Two stays: the surviving arrival plus the crewmate's guest.
+    // Two stays: the surviving arrival plus the co-host's guest.
     expect(homeLog.results.filter((r) => r.status === 'success')).toHaveLength(2);
     expect(after.homes[0].fame).toBe(
       state.homes[0].fame + 2 * CONFIG.hosting.wear.fame + CONFIG.booking.referral.fameBonus
@@ -349,7 +349,7 @@ describe('crew standby (last-minute cancellation + referral)', () => {
     const state = game(cfg, 'apartment', 'pristine');
     const { state: after, log } = playDay(state, welcome({}), cfg);
     const homeLog = log.homes[0];
-    // One arrival cancelled at day start, the other stayed; the crewmate's
+    // One arrival cancelled at day start, the other stayed; the co-host's
     // guest never took the freed slot.
     expect(homeLog.results.filter((r) => r.status === 'success')).toHaveLength(1);
     expect(after.homes[0].totalStays).toBe(1);
@@ -381,12 +381,12 @@ describe('amenity breakdowns', () => {
     }
   });
 
-  it('a crewmate repair boost spends crew assists instead of coins', () => {
+  it('a co-host repair boost spends co-host assists instead of coins', () => {
     const cfg = cfgWith({ amenityChance: 1, arrivalWeights: { family: 0, businessTraveler: 0, budgetTraveler: 0 } });
     const state = game(cfg, 'apartment', 'pristine');
-    state.crewAssists = CONFIG.amenityIssue.crewFixAssists;
-    const { state: after, log } = playDay(state, welcome({ amenityIssueResponse: 'crew' }), cfg);
-    expect(after.crewAssists).toBe(0);
+    state.coHostAssists = CONFIG.amenityIssue.coHostFixAssists;
+    const { state: after, log } = playDay(state, welcome({ amenityIssueResponse: 'cohost' }), cfg);
+    expect(after.coHostAssists).toBe(0);
     expect(log.spend).toBeLessThan(previewDay(state, cfg).amenityIssue!.rushRepairCost);
     for (const r of log.homes[0].results) {
       if (r.review) expect(r.review.breakdown.amenityIssue).toBeUndefined();

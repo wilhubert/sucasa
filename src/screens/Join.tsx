@@ -4,7 +4,7 @@
 
 import { useState } from 'react';
 import { Button, Icon, Page } from '../ui/bits';
-import { IMAGES } from '../crew';
+import { IMAGES } from '../cohosts';
 
 export function Join({
   hasSave,

@@ -1,5 +1,5 @@
 // The tactical booking layer (v0.5): booking conflicts, red-flag screening,
-// last-minute cancellations, crew standby referrals, turnover requests and
+// last-minute cancellations, co-host standby referrals, turnover requests and
 // amenity breakdowns. Everything here is derived deterministically from the
 // seed and is dormant while no persona registry is injected, so the
 // registry-free simulation and spec-guard runs behave exactly as before.
@@ -10,7 +10,7 @@ import type {
   ArrivalPreview,
   BookingConflict,
   CancellationNotice,
-  CrewReferralOffer,
+  CoHostReferralOffer,
   EventId,
   HomeState,
   RequestKind,
@@ -32,8 +32,8 @@ export interface DayPlan {
   eventId: EventId;
   /** A confirmed booking that cancelled last-minute, freeing a slot. */
   cancellation?: CancellationNotice;
-  /** An overbooked crewmate's waitlisted guest for the freed slot. */
-  referral?: CrewReferralOffer;
+  /** An overbooked co-host's waitlisted guest for the freed slot. */
+  referral?: CoHostReferralOffer;
   /** One amenity broken for the day, when the dice rolled one. */
   amenityIssue?: AmenityIssue;
 }
@@ -50,7 +50,7 @@ function fitsAt(cfg: GameConfig, home: HomeState, guest: GeneratedGuest, eventId
 /**
  * Decorate one day's arrivals with the tactical layer: red-flag clues and
  * overlapping-time requests per archetype, a possible last-minute
- * cancellation of the top confirmed booking, the crewmate's standby
+ * cancellation of the top confirmed booking, the co-host's standby
  * referral for the freed slot, and a possible amenity breakdown.
  * Deterministic: same seed + day + home = same plan.
  */
@@ -92,7 +92,7 @@ export function planBookingDay(
   const plan: DayPlan = { arrivals: decorated, eventId };
 
   // Last-minute cancellation: one confirmed booking bows out at day start,
-  // freeing a slot (which the crew may refill by referral below).
+  // freeing a slot (which your co-hosts may refill by referral below).
   const cancelRng = rngFor(seed, 'cancel', day, home.id);
   if (chance(cancelRng, cfg.booking.cancellation.chance)) {
     const confirmed = decorated
@@ -103,7 +103,7 @@ export function planBookingDay(
       victim.cancelled = true;
       plan.cancellation = { arrivalId: victim.id, ...(victim.personaId ? { personaId: victim.personaId } : {}) };
 
-      // Crew standby: an overbooked crewmate offers a waitlisted guest.
+      // Co-host standby: an overbooked co-host offers a waitlisted guest.
       const referralRng = rngFor(seed, 'referral', day, home.id);
       if (chance(referralRng, cfg.booking.referral.chance)) {
         const pool = cfg.personas!.guests.filter((g) =>

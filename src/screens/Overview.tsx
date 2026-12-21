@@ -7,7 +7,7 @@ import { CONFIG } from '../../engine/config';
 import type { DayPreview, GameState } from '../../engine/types';
 import { hospitalityInfo } from '../../engine/hospitality';
 import { Button, Card, CoinPill, Icon, Page, ProgressBar } from '../ui/bits';
-import { CREW, IMAGES } from '../crew';
+import { CO_HOSTS, IMAGES } from '../cohosts';
 
 const ACCOMMODATION_IMAGE: Record<string, string> = {
   houseboat: IMAGES.houseboat,
@@ -50,7 +50,7 @@ export function Overview({
   onOpenHouse,
   onManage,
   onReviews,
-  onCrewMap,
+  onCoHostMap,
   onDirectory,
 }: {
   state: GameState;
@@ -58,7 +58,7 @@ export function Overview({
   onOpenHouse: () => void;
   onManage: () => void;
   onReviews: () => void;
-  onCrewMap: () => void;
+  onCoHostMap: () => void;
   onDirectory: () => void;
 }) {
   const home = state.homes[0];
@@ -117,7 +117,7 @@ export function Overview({
 
         <div className="flex items-center gap-gutter-xs md:gap-gutter-md shrink-0">
           <CoinPill coins={state.pot} showWord />
-          <Button variant="neutral" aria-label="Open world map" onClick={onCrewMap} className="!px-gutter-md">
+          <Button variant="neutral" aria-label="Open world map" onClick={onCoHostMap} className="!px-gutter-md">
             <Icon name="public" className="text-title-md text-light-tertiary" />
             <span className="hidden md:inline font-body text-label-lg">World map</span>
           </Button>
@@ -223,7 +223,7 @@ export function Overview({
             <span className="font-body text-body-sm text-light-on-surface-variant">
               {openChallenge
                 ? `Day ${openChallenge.deadlineDay} deadline · answer in Manage`
-                : 'Charter votes appear when the crew needs you.'}
+                : 'Charter votes appear when your co-hosts need you.'}
             </span>
           </article>
         </section>
@@ -279,7 +279,7 @@ export function Overview({
             </article>
 
             {/* Friend houses */}
-            {CREW.slice(0, 2).map((m) => (
+            {CO_HOSTS.slice(0, 2).map((m) => (
               <article
                 key={m.id}
                 className="rounded-xl bg-light-surface-container-low p-gutter-md md:p-gutter-lg shadow-sm flex flex-col md:justify-between gap-gutter-md"

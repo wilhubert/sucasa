@@ -99,7 +99,7 @@ export interface ChallengeConfig {
 
 /**
  * The tactical booking layer (v0.5): booking conflicts, red-flag screening,
- * last-minute cancellations, crew standby referrals, turnover requests and
+ * last-minute cancellations, co-host standby referrals, turnover requests and
  * archetype behaviour. All of it rides on the persona registry — with no
  * registry injected (the simulation and the spec-guard runs) the engine
  * behaves exactly as before.
@@ -107,10 +107,10 @@ export interface ChallengeConfig {
 export interface BookingConfig {
   /** Booking conflicts: when more candidates fit than there are slots, the last open slot is offered as a choice instead of auto-filled in queue order. */
   conflict: {
-    /** Fame thanks from the crew when the runner-up is passed to a crewmate. [placeholder] */
-    passToCrewFame: number;
-    /** Crew assists gained per guest passed to a crewmate. [placeholder] */
-    passToCrewAssists: number;
+    /** Fame thanks from your co-hosts when the runner-up is passed to a co-host. [placeholder] */
+    passToCoHostFame: number;
+    /** Co-host assists gained per guest passed to a co-host. [placeholder] */
+    passToCoHostAssists: number;
   };
   /** Red-flag screening: subtle warning signs in a booking note. [placeholder] */
   redFlag: {
@@ -145,13 +145,13 @@ export interface BookingConfig {
   cancellation: {
     chance: number;
   };
-  /** Crew standby: an overbooked crewmate sends a waitlisted guest to the open slot. [placeholder] */
+  /** Co-host standby: an overbooked co-host sends a waitlisted guest to the open slot. [placeholder] */
   referral: {
-    /** Chance a cancellation is followed by a crewmate's offer. */
+    /** Chance a cancellation is followed by a co-host's offer. */
     chance: number;
-    /** Registry archetypes the crew prefers to send (wellness guests are ideal standby referrals). */
+    /** Registry archetypes your co-hosts prefer to send (wellness guests are ideal standby referrals). */
     archetypePool: string[];
-    /** Fame thanks for hosting a crewmate's overflow guest. */
+    /** Fame thanks for hosting a co-host's overflow guest. */
     fameBonus: number;
   };
   /** Per-archetype income multipliers (party pays out, event groups fill the pot). [placeholder] */
@@ -176,8 +176,8 @@ export interface AmenityIssueEntry {
 export interface AmenityIssueConfig {
   /** Chance one amenity is broken for the day. [placeholder] */
   chance: number;
-  /** Crew assists a crewmate supply/repair boost costs. */
-  crewFixAssists: number;
+  /** Co-host assists a co-host supply/repair boost costs. */
+  coHostFixAssists: number;
   table: Record<string, AmenityIssueEntry>;
 }
 
@@ -380,7 +380,7 @@ export interface GameConfig {
     famePenalty: number; // [placeholder]
     /**
      * Turning away a guest with red-flag clues is free and flags them to the
-     * crew, so friends get a warning if that guest applies again.
+     * co-hosts, so friends get a warning if that guest applies again.
      */
     redFlagFamePenalty: number; // [placeholder, v0.5]
   };
@@ -575,8 +575,8 @@ export const CONFIG: GameConfig = {
   // path, which is unchanged from v0.4.
   booking: {
     conflict: {
-      passToCrewFame: 2,
-      passToCrewAssists: 1,
+      passToCoHostFame: 2,
+      passToCoHostAssists: 1,
     },
     redFlag: {
       chanceByArchetype: { partyRisk: 0.6, nightOwl: 0.2 },
@@ -617,7 +617,7 @@ export const CONFIG: GameConfig = {
 
   amenityIssue: {
     chance: 0.15,
-    crewFixAssists: 1,
+    coHostFixAssists: 1,
     table: {
       wifi: { label: 'Wi-Fi is down', rushRepairCost: 90, reviewPenalty: -0.6 },
       heating: { label: 'Heating is out', rushRepairCost: 110, reviewPenalty: -0.7 },

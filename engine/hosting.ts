@@ -101,8 +101,8 @@ export interface AttemptStayInput {
   redFlag?: boolean;
   /** The guest's overlapping-time request was declined. */
   requestDeclined?: boolean;
-  /** The guest was sent over by an overbooked crewmate (crew standby). */
-  viaCrew?: boolean;
+  /** The guest was sent over by an overbooked co-host (co-host standby). */
+  viaCoHost?: boolean;
   /** Score penalty from the day's unresolved amenity breakdown (0 = none). */
   amenityIssuePenalty?: number;
 }

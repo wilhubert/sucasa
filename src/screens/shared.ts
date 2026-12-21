@@ -9,12 +9,12 @@ export interface Pending {
   /** Arrival ids the player turned away; they book elsewhere when the day ends. */
   declined: Set<string>;
   challengeChoices: Record<string, ChallengeResponse>;
-  /** Booking conflict answers: the accepted candidate, and whether the runner-up is passed to a crewmate. */
-  conflictChoices: Record<string, { winnerId: string; runnerUpToCrew: boolean }>;
+  /** Booking conflict answers: the accepted candidate, and whether the runner-up is passed to a co-host. */
+  conflictChoices: Record<string, { winnerId: string; runnerUpToCoHost: boolean }>;
   /** Overlapping-time request answers (accept is the default). */
   requestChoices: Record<string, 'accept' | 'decline'>;
   /** Answer to the day's amenity breakdown. */
-  amenityIssue?: 'rush' | 'absorb' | 'crew';
-  /** Accept the overbooked crewmate's waitlisted guest into the open slot. */
+  amenityIssue?: 'rush' | 'absorb' | 'cohost';
+  /** Accept the overbooked co-host's waitlisted guest into the open slot. */
   acceptReferral: boolean;
 }

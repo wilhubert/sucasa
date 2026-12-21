@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // Smoke test for the responsive app shell: walks the whole player flow —
-// join, choose guesthouse, crew map, first day, guesthouse, manage, end of
+// join, choose guesthouse, co-host map, first day, guesthouse, manage, end of
 // day, overview — and checks each screen renders its headline content.
 
 import { afterEach, describe, expect, it } from 'vitest';
@@ -57,8 +57,8 @@ describe('app flow', () => {
     expect(screen.getByText('Choose your guesthouse')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Choose Houseboat/i }));
 
-    // Crew map (onboarding)
-    expect(screen.getByText('Your crew across the world')).toBeTruthy();
+    // Co-host map (onboarding)
+    expect(screen.getByText('Your co-hosts across the world')).toBeTruthy();
     expect(screen.getByText(/friends abroad/i)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Place my guesthouse/i }));
 
@@ -89,15 +89,15 @@ describe('app flow', () => {
     expect(screen.getByRole('heading', { name: 'Guesthouses' })).toBeTruthy();
     expect(screen.getByRole('button', { name: /Copy link/i })).toBeTruthy();
 
-    // Crew map reachable from overview
+    // Co-host map reachable from overview
     fireEvent.click(screen.getByRole('button', { name: /World map/i }));
-    expect(screen.getByText('Your crew across the world')).toBeTruthy();
+    expect(screen.getByText('Your co-hosts across the world')).toBeTruthy();
   });
 
   it('waves at a friend and remembers it', () => {
     render(<App />);
     onboard();
-    // Waves live on the crew map, reachable from the guesthouse's overview.
+    // Waves live on the co-host map, reachable from the guesthouse's overview.
     fireEvent.click(screen.getByRole('button', { name: /Back to overview/i }));
     fireEvent.click(screen.getByRole('button', { name: /World map/i }));
 
@@ -112,7 +112,7 @@ describe('app flow', () => {
     fireEvent.click(screen.getByRole('button', { name: /Join the group/i }));
     fireEvent.click(screen.getByRole('button', { name: /Choose Houseboat/i }));
 
-    // Crew map onboarding: default Portland + canal side feel.
+    // Co-host map onboarding: default Portland + canal side feel.
     const firstPath = document.querySelector('svg[viewBox="0 0 400 300"] path');
     expect(firstPath?.getAttribute('d')).toMatch(/^M 76 102 Q 148 52 220 87$/);
 
@@ -179,25 +179,25 @@ describe('app flow', () => {
     expect(screen.getByText('Dev & Maya')).toBeTruthy();
   });
 
-  it('resolves a booking conflict: pass the runner-up to the crew', () => {
+  it('resolves a booking conflict: pass the runner-up to a co-host', () => {
     // Seed 5: two fitting couples compete for the exotic home's single slot.
     const state = injectSave(5);
     render(<App />);
     enterHouse();
 
     expect(screen.getByText(/One open slot, two candidates/i)).toBeTruthy();
-    fireEvent.click(screen.getAllByRole('button', { name: /Pass to crew/i })[0]);
-    expect(screen.getByText(/takes the slot; .* heads to a crewmate/i)).toBeTruthy();
+    fireEvent.click(screen.getAllByRole('button', { name: /Pass to co-host/i })[0]);
+    expect(screen.getByText(/takes the slot; .* heads to a co-host/i)).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: /Welcome guests/i }));
     expect(screen.getByText(/Good night, Sam/i)).toBeTruthy();
-    expect(screen.getByText(/\+1 crew assist \(total 1\)/i)).toBeTruthy();
+    expect(screen.getByText(/\+1 co-host assist \(total 1\)/i)).toBeTruthy();
     // No fame was lost to the runner-up's turn-away.
     expect(screen.queryByText(/fame lost to refusals/i)).toBeNull();
     // The assist persists into the saved state.
     const saved = JSON.parse(localStorage.getItem('sucasa-prototype-v1') ?? '{}') as GameState;
-    expect(saved.crewAssists).toBe(1);
-    expect(saved.homes[0].fame).toBe(state.homes[0].fame); // -5 wear, +3 exotic stay, +2 crew thanks: a wash
+    expect(saved.coHostAssists).toBe(1);
+    expect(saved.homes[0].fame).toBe(state.homes[0].fame); // -5 wear, +3 exotic stay, +2 co-host thanks: a wash
   });
 
   it('answers an amenity breakdown from the Manage screen', () => {
@@ -215,16 +215,16 @@ describe('app flow', () => {
     expect(screen.getByText(/Good night, Sam/i)).toBeTruthy();
   });
 
-  it('accepts a crewmate standby referral for a cancelled booking', () => {
+  it('accepts a co-host standby referral for a cancelled booking', () => {
     // Seed 14 (cozy cottage, two slots): a confirmed booking cancels
-    // at day start and an overbooked crewmate offers their waitlisted guest
+    // at day start and an overbooked co-host offers their waitlisted guest
     // for the open slot.
     injectSave(14, 'cottage', 'cozy');
     render(<App />);
     enterHouse();
 
     expect(screen.getByText(/their slot is open for the day/i)).toBeTruthy();
-    expect(screen.getByText(/Crew standby/i)).toBeTruthy();
+    expect(screen.getByText(/Co-host standby/i)).toBeTruthy();
 
     // Answer on the world map before doors open.
     fireEvent.click(screen.getByRole('button', { name: /Back to overview/i }));
@@ -237,7 +237,7 @@ describe('app flow', () => {
     fireEvent.click(screen.getByRole('button', { name: /Open & decorate/i }));
     fireEvent.click(screen.getByRole('button', { name: /Welcome guests/i }));
     expect(screen.getByText(/Good night, Sam/i)).toBeTruthy();
-    // The crewmate's wellness guest (Yuna) filled the freed slot.
+    // The co-host's wellness guest (Yuna) filled the freed slot.
     const saved = JSON.parse(localStorage.getItem('sucasa-prototype-v1') ?? '{}') as GameState;
     const results = saved.log[0].homes[0].results;
     expect(results.some((r) => r.personaId === 'yuna' && r.status === 'success')).toBe(true);

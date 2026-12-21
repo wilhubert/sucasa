@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { CONFIG } from '../../engine/config';
 import type { GroupId, LocationPresetId } from '../../engine/types';
 import { Button, Card, Icon, Page } from '../ui/bits';
-import { IMAGES } from '../crew';
+import { IMAGES } from '../cohosts';
 
 interface Option {
   key: string;

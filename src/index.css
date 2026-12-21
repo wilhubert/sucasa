@@ -51,7 +51,7 @@
   }
 }
 
-/* Crew map: gently floating pins (translate keeps them centered on their
+/* Co-host map: gently floating pins (translate keeps them centered on their
    percentage coordinates while the animation runs). */
 @keyframes floatPin {
   0%,
@@ -62,14 +62,14 @@
     transform: translate(-50%, -50%) translateY(-4px);
   }
 }
-.crew-pin,
-.crew-pin-delayed {
+.cohost-pin,
+.cohost-pin-delayed {
   transform: translate(-50%, -50%);
 }
-.crew-pin {
+.cohost-pin {
   animation: floatPin 3.6s ease-in-out infinite;
 }
-.crew-pin-delayed {
+.cohost-pin-delayed {
   animation: floatPin 4.1s ease-in-out 0.8s infinite;
 }
 

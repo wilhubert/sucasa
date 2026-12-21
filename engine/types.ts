@@ -36,8 +36,8 @@ export interface Guest {
   redFlagNote?: string;
   /** Overlapping-time request the guest attached to the booking. */
   request?: RequestKind;
-  /** Arrived via a crewmate's standby referral. */
-  viaCrew?: boolean;
+  /** Arrived via a co-host's standby referral. */
+  viaCoHost?: boolean;
   /** Cancelled last-minute at day start; frees a slot, never a stay. */
   cancelled?: boolean;
 }
@@ -160,8 +160,8 @@ export interface HomeDayLog {
   upkeep: number;
   /** Fame lost to turned-away guests who would have booked (negative or 0). */
   refusedFame?: number;
-  /** Crew assists gained today (pass-to-crew + crew standby). */
-  crewAssistsGained?: number;
+  /** Co-host assists gained today (pass-to-co-host + co-host standby). */
+  coHostAssistsGained?: number;
   /** Neighbour noise strikes from red-flag guests staying. */
   noiseStrikes?: number;
   /** Overlapping times were accepted on a multi-stay day (turnover crunch). */
@@ -193,9 +193,9 @@ export interface GameState {
   log: DayLog[];
   postcards: Postcard[];
   season: { index: number; day: number };
-  /** Co-op currency: earned by passing guests to the crew, spent on repairs. */
-  crewAssists: number;
-  /** Personas the crew was warned about (turned-away red-flag guests). */
+  /** Co-op currency: earned by passing guests to co-hosts, spent on repairs. */
+  coHostAssists: number;
+  /** Personas your co-hosts were warned about (turned-away red-flag guests). */
   flaggedPersonas: string[];
 }
 
@@ -203,8 +203,8 @@ export interface ArrivalPreview extends Guest {
   fits: boolean;
   /** Price ratio (rate / effective budget) that would apply at the current rate. */
   priceRatio: number;
-  /** The crew warned you about this persona after a red-flag turn-away. */
-  crewWarned?: boolean;
+  /** The co-hosts warned you about this persona after a red-flag turn-away. */
+  coHostWarned?: boolean;
 }
 
 /** A last-minute cancellation of a confirmed booking at day start. */
@@ -214,9 +214,9 @@ export interface CancellationNotice {
   personaId?: string;
 }
 
-/** An overbooked crewmate's waitlisted guest offered for the open slot. */
-export interface CrewReferralOffer {
-  /** Persona the crewmate wants to send over. */
+/** An overbooked co-host's waitlisted guest offered for the open slot. */
+export interface CoHostReferralOffer {
+  /** Persona the co-host wants to send over. */
   personaId: string;
   segment: SegmentId;
   effectiveBudget: number;
@@ -252,8 +252,8 @@ export interface DayPreview {
   conflicts: BookingConflict[];
   /** A confirmed booking that cancelled last-minute at day start. */
   cancellation?: CancellationNotice;
-  /** An overbooked crewmate's waitlisted guest for the freed slot. */
-  referral?: CrewReferralOffer;
+  /** An overbooked co-host's waitlisted guest for the freed slot. */
+  referral?: CoHostReferralOffer;
   /** One amenity broken for the day, when the dice rolled one. */
   amenityIssue?: AmenityIssue;
 }
@@ -269,12 +269,12 @@ export interface HomeDecisions {
   declinedGuestIds?: string[];
   /** Explicit responses to open challenges; unanswered ones resolve by default. */
   challengeResponses: Partial<Record<ChallengeId, ChallengeResponse>>;
-  /** Booking conflict answers: the accepted candidate, and whether the runner-up is passed to a crewmate. */
-  conflictChoices?: Record<string, { winnerId: string; runnerUpToCrew: boolean }>;
+  /** Booking conflict answers: the accepted candidate, and whether the runner-up is passed to a co-host. */
+  conflictChoices?: Record<string, { winnerId: string; runnerUpToCoHost: boolean }>;
   /** Answers to overlapping-time requests (accept is the default). */
   requestChoices?: Record<string, 'accept' | 'decline'>;
   /** Answer to the day's amenity breakdown. */
-  amenityIssueResponse?: 'rush' | 'absorb' | 'crew';
-  /** Accept the crewmate's waitlisted guest into the open slot. */
+  amenityIssueResponse?: 'rush' | 'absorb' | 'cohost';
+  /** Accept the co-host's waitlisted guest into the open slot. */
   acceptReferral?: boolean;
 }

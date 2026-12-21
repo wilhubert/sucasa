@@ -168,7 +168,7 @@ export function WelcomeBack({
                 {Math.max(1, state.postcards.length)} postcard
                 {state.postcards.length === 1 ? '' : 's'} waiting
               </h2>
-              <span className="font-body text-label-sm text-light-tertiary">From your crew</span>
+              <span className="font-body text-label-sm text-light-tertiary">From your co-hosts</span>
             </div>
 
             <article className="rounded-xl bg-light-surface-container-lowest p-gutter-md md:p-gutter-lg border border-light-outline-variant/40 flex items-start gap-gutter-md">

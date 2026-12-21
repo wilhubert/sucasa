@@ -1,5 +1,5 @@
 // Manage & grow (design: manage_mobile + manage_desktop). Nightly price,
-// suggested actions, more actions, crew challenge, finish day. Two columns
+// suggested actions, more actions, co-host challenge, finish day. Two columns
 // on desktop, single column on mobile.
 
 import { useState } from 'react';
@@ -34,11 +34,11 @@ const ALL_ACTIONS: ActionId[] = ['clean', 'furnish', 'promote', 'soundproof', 'l
 
 const CHALLENGE_BLURB: Record<ChallengeId, string> = {
   burstPipe:
-    'A pipe burst in one of the crew houses. The shared pot can fund a proper repair — or just a quick patch.',
+    'A pipe burst in one of your co-hosts\' houses. The shared pot can fund a proper repair — or just a quick patch.',
   criticVisit:
     'A travel critic is touring the collective this week. A little pot money for sprucing up could earn a glowing write-up.',
   twoCityFestival:
-    'A joint festival with the crew from the next town. Chipping in from the pot helps everyone put on a good show.',
+    'A joint festival with the co-hosts from the next town. Chipping in from the pot helps everyone put on a good show.',
 };
 
 /** Reward summary of a challenge outcome, in player words. */
@@ -47,7 +47,7 @@ function rewardText(outcome: { rewardCoins: number; rewardRating: number }): str
   if (outcome.rewardCoins > 0) parts.push(`+$${outcome.rewardCoins} back to the pot`);
   if (outcome.rewardRating !== 0) {
     parts.push(
-      `${outcome.rewardRating > 0 ? '+' : ''}${outcome.rewardRating.toFixed(1)} on the crew's rating`
+      `${outcome.rewardRating > 0 ? '+' : ''}${outcome.rewardRating.toFixed(1)} on the collective's rating`
     );
   }
   return parts.length > 0 ? parts.join(' and ') : 'no reward';
@@ -223,7 +223,7 @@ export function Manage({
                   <p className="font-body text-body-sm text-light-on-surface-variant text-pretty mt-gutter-xs">
                     Every review today takes a {Math.abs(amenityIssue.reviewPenalty)} score hit
                     while it stays broken — critics are especially harsh. Rush the repair solo,
-                    or ask a crewmate for a supply/repair boost.
+                    or ask a co-host for a supply/repair boost.
                   </p>
                 </div>
               </div>
@@ -240,13 +240,13 @@ export function Manage({
                 </Button>
                 <Button
                   variant="neutral"
-                  disabled={state.crewAssists < CONFIG.amenityIssue.crewFixAssists}
-                  onClick={() => setPending({ ...pending, amenityIssue: 'crew' })}
-                  className={pending.amenityIssue === 'crew' ? 'opacity-80' : ''}
+                  disabled={state.coHostAssists < CONFIG.amenityIssue.coHostFixAssists}
+                  onClick={() => setPending({ ...pending, amenityIssue: 'cohost' })}
+                  className={pending.amenityIssue === 'cohost' ? 'opacity-80' : ''}
                 >
                   <span className="font-body text-label-sm">
-                    Ask crew ({CONFIG.amenityIssue.crewFixAssists} assist
-                    {CONFIG.amenityIssue.crewFixAssists === 1 ? '' : 's'})
+                    Ask co-host ({CONFIG.amenityIssue.coHostFixAssists} assist
+                    {CONFIG.amenityIssue.coHostFixAssists === 1 ? '' : 's'})
                   </span>
                 </Button>
                 <Button
@@ -259,9 +259,9 @@ export function Manage({
               </div>
               <p className="font-body text-body-sm text-light-on-surface-variant">
                 {pending.amenityIssue === 'rush'
-                  ? `A crewmate dashes over with parts — $${amenityIssue.rushRepairCost} leaves the shared pot when the day ends.`
-                  : pending.amenityIssue === 'crew'
-                    ? `A crewmate talks a supplier into a rush job — costs ${CONFIG.amenityIssue.crewFixAssists} crew assist${CONFIG.amenityIssue.crewFixAssists === 1 ? '' : 's'} (you have ${state.crewAssists}).`
+                  ? `A co-host dashes over with parts — $${amenityIssue.rushRepairCost} leaves the shared pot when the day ends.`
+                  : pending.amenityIssue === 'cohost'
+                    ? `A co-host talks a supplier into a rush job — costs ${CONFIG.amenityIssue.coHostFixAssists} co-host assist${CONFIG.amenityIssue.coHostFixAssists === 1 ? '' : 's'} (you have ${state.coHostAssists}).`
                     : pending.amenityIssue === 'absorb'
                       ? `You let it ride — today's reviews take the ${Math.abs(amenityIssue.reviewPenalty)} score hit.`
                       : `No answer yet — doing nothing means taking the review hit.`}
@@ -276,7 +276,7 @@ export function Manage({
                   <Icon name="plumbing" />
                 </div>
                 <div>
-                  <span className="font-body text-label-sm text-warning">Crew challenge</span>
+                  <span className="font-body text-label-sm text-warning">Co-host challenge</span>
                   <h2 className="font-body text-title-md text-light-on-surface">
                     {CONFIG.challenges.table[openChallenge.type].label}
                   </h2>
@@ -292,19 +292,19 @@ export function Manage({
                 <ul className="flex flex-col gap-gutter-xs font-body text-body-sm text-light-on-surface-variant">
                   <li>
                     <span className="text-light-on-surface">Help fully (${challengeOutcome('full')?.cost})</span>{' '}
-                    — the pot pays the full repair, the crew gets the full reward ({rewardText(challengeOutcome('full')!)}).
+                    — the pot pays the full repair, your co-hosts get the full reward ({rewardText(challengeOutcome('full')!)}).
                   </li>
                   <li>
                     <span className="text-light-on-surface">Patch (${challengeOutcome('patch')?.cost})</span>{' '}
                     — half the cost, half the reward ({rewardText(challengeOutcome('patch')!)}).
                   </li>
                   <li>
-                    <span className="text-light-on-surface">Skip</span> — free, but the crew's
+                    <span className="text-light-on-surface">Skip</span> — free, but the collective's
                     rating takes a small hit ({challengeOutcome('ignore')?.rewardRating}).
                   </li>
                 </ul>
                 <p className="font-body text-body-sm text-light-on-surface-variant">
-                  Answer by day {openChallenge.deadlineDay} — after that the crew patches it by
+                  Answer by day {openChallenge.deadlineDay} — after that your co-hosts patch it by
                   default.
                 </p>
               </div>
@@ -364,14 +364,14 @@ export function Manage({
                     ? `Full fix: $${challengeOutcome('full')?.cost} leaves the shared pot when the day ends.`
                     : pending.challengeChoices[openChallenge.id] === 'patch'
                       ? `Quick patch: $${challengeOutcome('patch')?.cost} leaves the shared pot when the day ends.`
-                      : `Skipping it — free, but the crew's rating takes a ${challengeOutcome('ignore')?.rewardRating} hit.`
+                      : `Skipping it — free, but the collective's rating takes a ${challengeOutcome('ignore')?.rewardRating} hit.`
                   : `No answer yet — costs and rewards above apply when the day ends.`}
               </p>
             </section>
           ) : (
             <section className="rounded-xl bg-light-surface-container-low px-gutter-lg py-gutter-md">
               <p className="font-body text-body-sm text-light-on-surface-variant">
-                No crew challenges today—a quiet week in {state.groupName}.
+                No co-host challenges today—a quiet week in {state.groupName}.
               </p>
             </section>
           )}

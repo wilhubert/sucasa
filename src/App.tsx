@@ -1,6 +1,6 @@
 // SuCasa — responsive app shell. One state machine for the whole daily flow:
-// join → choose guesthouse → crew map (drop your spot) → first day →
-// overview / guesthouse / manage / reviews / crew map, with the end-of-day
+// join → choose guesthouse → co-host map (drop your spot) → first day →
+// overview / guesthouse / manage / reviews / co-host map, with the end-of-day
 // recap after each played day. All screens share the engine's GameState.
 
 import { useEffect, useMemo, useState } from 'react';
@@ -13,7 +13,7 @@ import { postHostReply } from '../engine/reviews';
 import { clearGame, loadGame, newGame, saveGame } from './store';
 import { GAME_CONFIG } from './data/guests';
 import type { Pending } from './screens/shared';
-import { DEFAULT_SPOT, IMAGES, type YourSpot } from './crew';
+import { DEFAULT_SPOT, IMAGES, type YourSpot } from './cohosts';
 import { Join } from './screens/Join';
 import { ChooseGuesthouse, type GuesthouseChoice } from './screens/ChooseGuesthouse';
 import { FirstDay } from './screens/FirstDay';
@@ -21,7 +21,7 @@ import { Overview } from './screens/Overview';
 import { YourGuesthouse } from './screens/YourGuesthouse';
 import { Manage } from './screens/Manage';
 import { Reviews } from './screens/Reviews';
-import { CrewMap } from './screens/CrewMap';
+import { CoHostMap } from './screens/CoHostMap';
 import { EndOfDay } from './screens/EndOfDay';
 import { WelcomeBack } from './screens/WelcomeBack';
 import { GuestDirectory } from './screens/GuestDirectory';
@@ -29,14 +29,14 @@ import { GuestDirectory } from './screens/GuestDirectory';
 type View =
   | 'join'
   | 'choose'
-  | 'crewmap-onboard'
+  | 'cohostmap-onboard'
   | 'firstday'
   | 'welcomeback'
   | 'overview'
   | 'house'
   | 'manage'
   | 'reviews'
-  | 'crewmap'
+  | 'cohostmap'
   | 'directory'
   | 'endofday';
 
@@ -182,10 +182,10 @@ export default function App() {
                 seed: Math.floor(Math.random() * 1_000_000),
               });
               setState(fresh);
-              setView('crewmap-onboard');
+              setView('cohostmap-onboard');
             }}
           />
-        ) : view === 'crewmap-onboard' && state ? null : (
+        ) : view === 'cohostmap-onboard' && state ? null : (
           <Join
             hasSave={false}
             onJoin={(name) => {
@@ -201,9 +201,9 @@ export default function App() {
   }
 
   // Onboarding continues once the game state exists.
-  if (view === 'crewmap-onboard') {
+  if (view === 'cohostmap-onboard') {
     return (
-      <CrewMap
+      <CoHostMap
         mode="onboarding"
         spot={spot}
         setSpot={setSpot}
@@ -295,7 +295,7 @@ export default function App() {
     setState(s);
   };
 
-  // Crew standby: accept the overbooked crewmate's waitlisted guest for the
+  // Co-host standby: accept the overbooked co-host's waitlisted guest for the
   // slot the last-minute cancellation left open (before doors open).
   const acceptReferral = () => {
     setPending((p) => ({ ...p, acceptReferral: true }));
@@ -331,7 +331,7 @@ export default function App() {
           onOpenHouse={() => setView('house')}
           onManage={() => setView('manage')}
           onReviews={() => setView('reviews')}
-          onCrewMap={() => setView('crewmap')}
+          onCoHostMap={() => setView('cohostmap')}
           onDirectory={() => setView('directory')}
         />
       )}
@@ -387,15 +387,15 @@ export default function App() {
         />
       )}
 
-      {view === 'crewmap' && (
-        <CrewMap
+      {view === 'cohostmap' && (
+        <CoHostMap
           mode="visit"
           spot={spot}
           setSpot={setSpot}
           location={home.location}
           onSetLocation={setLocation}
           playerName={playerName}
-          crewAssists={state.crewAssists}
+          coHostAssists={state.coHostAssists}
           referral={preview.referral}
           acceptReferral={pending.acceptReferral}
           onAcceptReferral={acceptReferral}

@@ -510,7 +510,7 @@ export function YourGuesthouse({
                         ${budget}
                       </span>
                     </header>
-                    {(a.redFlagNote || a.crewWarned || a.request) && !a.cancelled && (
+                    {(a.redFlagNote || a.coHostWarned || a.request) && !a.cancelled && (
                       <div className="flex flex-wrap gap-gutter-xs">
                         {a.redFlagNote && (
                           <span className="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container-low border border-warning/50 text-light-primary font-body text-label-sm">
@@ -518,10 +518,10 @@ export function YourGuesthouse({
                             {a.redFlagNote}
                           </span>
                         )}
-                        {a.crewWarned && (
+                        {a.coHostWarned && (
                           <span className="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container-low border border-warning/50 text-light-primary font-body text-label-sm">
                             <Icon name="notifications_active" className="text-sm" />
-                            the crew warned you about them
+                            the co-hosts warned you about them
                           </span>
                         )}
                         {a.request && (
@@ -623,10 +623,10 @@ export function YourGuesthouse({
                   </h2>
                   <p className="font-body text-body-sm text-light-on-surface-variant text-pretty mt-gutter-xs">
                     More guests want in than you have slots. Accepting one turns the other
-                    away for free; passing to the crew sends the runner-up to a crewmate
+                    away for free; passing to the co-host sends the runner-up to a co-host
                     with an open slot for{' '}
-                    +{CONFIG.booking.conflict.passToCrewAssists} crew assist
-                    {CONFIG.booking.conflict.passToCrewAssists === 1 ? '' : 's'}.
+                    +{CONFIG.booking.conflict.passToCoHostAssists} co-host assist
+                    {CONFIG.booking.conflict.passToCoHostAssists === 1 ? '' : 's'}.
                   </p>
                 </div>
               </div>
@@ -687,38 +687,38 @@ export function YourGuesthouse({
                       </ul>
                       <div className="grid grid-cols-2 gap-gutter-xs mt-auto">
                         <Button
-                          variant={isSelected && !choice?.runnerUpToCrew ? 'primary' : 'neutral'}
+                          variant={isSelected && !choice?.runnerUpToCoHost ? 'primary' : 'neutral'}
                           size="sm"
                           onClick={() =>
                             setPending({
                               ...pending,
                               conflictChoices: {
                                 ...pending.conflictChoices,
-                                [conflict.id]: { winnerId: cand.id, runnerUpToCrew: false },
+                                [conflict.id]: { winnerId: cand.id, runnerUpToCoHost: false },
                               },
                             })
                           }
                         >
                           <span className="font-body text-label-sm">
-                            {isSelected && !choice?.runnerUpToCrew ? 'Accepted' : 'Accept'}
+                            {isSelected && !choice?.runnerUpToCoHost ? 'Accepted' : 'Accept'}
                           </span>
                         </Button>
                         <Button
-                          variant={isSelected && choice?.runnerUpToCrew ? 'primary' : 'neutral'}
+                          variant={isSelected && choice?.runnerUpToCoHost ? 'primary' : 'neutral'}
                           size="sm"
                           onClick={() =>
                             setPending({
                               ...pending,
                               conflictChoices: {
                                 ...pending.conflictChoices,
-                                [conflict.id]: { winnerId: cand.id, runnerUpToCrew: true },
+                                [conflict.id]: { winnerId: cand.id, runnerUpToCoHost: true },
                               },
                             })
                           }
                         >
                           <Icon name="diversity_3" className="text-body-md" />
                           <span className="font-body text-label-sm">
-                            {isSelected && choice?.runnerUpToCrew ? 'To crew' : 'Pass to crew'}
+                            {isSelected && choice?.runnerUpToCoHost ? 'To co-host' : 'Pass to co-host'}
                           </span>
                         </Button>
                       </div>
@@ -733,8 +733,8 @@ export function YourGuesthouse({
                     const loser = candidates.find((c) => c.id !== choice.winnerId);
                     const winnerName = guestById(winner?.personaId)?.name ?? 'the first guest';
                     const loserName = guestById(loser?.personaId)?.name ?? 'the runner-up';
-                    return choice.runnerUpToCrew
-                      ? `${winnerName} takes the slot; ${loserName} heads to a crewmate with an open slot — you bank +${CONFIG.booking.conflict.passToCrewAssists} crew assist.`
+                    return choice.runnerUpToCoHost
+                      ? `${winnerName} takes the slot; ${loserName} heads to a co-host with an open slot — you bank +${CONFIG.booking.conflict.passToCoHostAssists} co-host assist.`
                       : `${winnerName} takes the slot; ${loserName} is turned away at no fame cost.`;
                   })()}
                 </p>
@@ -743,20 +743,20 @@ export function YourGuesthouse({
           );
         })}
 
-        {/* Crew standby note (the answer itself lives on the Crew Map) */}
+        {/* Co-host standby note (the answer itself lives on the Co-host Map) */}
         {preview.referral && (
           <section className="rounded-xl bg-light-surface-container-lowest p-gutter-lg shadow-sm border border-light-tertiary/50 flex items-start gap-gutter-md">
             <div className="w-10 h-10 rounded-full bg-light-secondary-container text-light-tertiary flex items-center justify-center shrink-0">
               <Icon name="connecting_airports" />
             </div>
             <div>
-              <h2 className="font-body text-title-md text-light-on-surface">Crew standby</h2>
+              <h2 className="font-body text-title-md text-light-on-surface">Co-host standby</h2>
               <p className="font-body text-body-sm text-light-on-surface-variant text-pretty mt-gutter-xs">
                 {(() => {
                   const persona = guestById(preview.referral.personaId);
                   return pending.acceptReferral
-                    ? `${persona ? persona.name : 'Their guest'} takes the open slot when doors open — the crew owes you one.`
-                    : `An overbooked crewmate wants to send ${persona ? persona.name : 'a waitlisted guest'} to your open slot. Answer on the world map before doors open.`;
+                    ? `${persona ? persona.name : 'Their guest'} takes the open slot when doors open — your co-host owes you one.`
+                    : `An overbooked co-host wants to send ${persona ? persona.name : 'a waitlisted guest'} to your open slot. Answer on the world map before doors open.`;
                 })()}
               </p>
             </div>
@@ -786,7 +786,7 @@ export function YourGuesthouse({
           <p className="font-body text-body-sm text-light-on-surface-variant">
             {declined.size} {declined.size === 1 ? 'guest will be' : 'guests will be'} turned away
             when the day ends — each fair one who would have booked costs{' '}
-            {-CONFIG.refusal.famePenalty} fame (red-flag guests are free, and the crew gets
+            {-CONFIG.refusal.famePenalty} fame (red-flag guests are free, and your co-hosts get
             warned). Promote wins fame back.
           </p>
         )}

@@ -1,11 +1,11 @@
-// The crew: static placeholder friends (multiplayer comes at milestone 4).
+// The co-hosts: static placeholder friends (multiplayer comes at milestone 4).
 // Times come live from Intl.DateTimeFormat; distances from client-side
 // haversine math. Map pins, SVG arc endpoints and unlock lists follow the
 // fixed presets in the design spec.
 
 import type { LocationPresetId } from '../engine/types';
 
-export interface CrewMember {
+export interface CoHost {
   id: string;
   name: string;
   city: string;
@@ -38,7 +38,7 @@ export const IMAGES = {
   manor: '/images/manor.jpg',
 };
 
-export const CREW: CrewMember[] = [
+export const CO_HOSTS: CoHost[] = [
   {
     id: 'maya',
     name: 'Maya',
@@ -92,7 +92,7 @@ export const CREW: CrewMember[] = [
   },
 ];
 
-/** Unlocked guesthouse metadata for the crew map's unlock chips. */
+/** Unlocked guesthouse metadata for the co-host map's unlock chips. */
 export const UNLOCK_META: Record<string, { icon: string; label: string; color: string }> = {
   treehouse: { icon: 'park', label: 'Treehut', color: 'text-success' },
   cottage: { icon: 'cottage', label: 'Cottage', color: 'text-light-primary' },
@@ -150,7 +150,7 @@ const CITY_OF = (id: string) => HOME_BASE_CITIES.find((c) => c.id === id) ?? HOM
 export const DEFAULT_SPOT: YourSpot = CITY_OF('portland');
 export const VANCOUVER_SPOT: YourSpot = CITY_OF('vancouver');
 
-/** Neighborhood feel presets (crew map display values + unlocks). */
+/** Neighborhood feel presets (co-host map display values + unlocks). */
 export const FEEL_PRESETS: {
   id: LocationPresetId;
   label: string;

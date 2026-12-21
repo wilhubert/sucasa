@@ -21,7 +21,7 @@ function rules(overrides: Partial<PersonaRules> = {}): PersonaRules {
     guests: [
       { id: 'quiet1', segment: 'couple', houses: { treehouse: 5, loft: 0.3 }, likes: ['quiet'] },
       { id: 'city1', segment: 'couple', houses: { loft: 5 }, likes: [] },
-      { id: 'crew1', segment: 'budgetTraveler', houses: { loft: 1.5, treehouse: 1.5, cottage: 1.5 }, likes: [] },
+      { id: 'cohost1', segment: 'budgetTraveler', houses: { loft: 1.5, treehouse: 1.5, cottage: 1.5 }, likes: [] },
       { id: 'fam1', segment: 'family', houses: { manorWing: 4.5, cottage: 0.3 }, likes: ['food'] },
       { id: 'biz1', segment: 'businessTraveler', houses: { loft: 4, manorWing: 2 }, likes: [] },
     ],
@@ -128,7 +128,7 @@ describe('personaFit (difficult guests)', () => {
   it('never marks an everywhere-goer as mismatched', () => {
     const cfg = cfgWith(rules());
     for (const accommodation of ['loft', 'treehouse', 'cottage']) {
-      const fit = personaFit(cfg, makeHome({ accommodation }), 'crew1');
+      const fit = personaFit(cfg, makeHome({ accommodation }), 'cohost1');
       expect(fit.mismatched).toBe(false);
       expect(fit.penalty).toBe(0);
     }

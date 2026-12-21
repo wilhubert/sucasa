@@ -86,7 +86,7 @@ export function previewArrivals(
       blockers,
       fits: blockers.length === 0 && home.rate <= g.effectiveBudget,
       priceRatio: priceRatioFor(home.rate, g.effectiveBudget),
-      ...(g.personaId && flaggedPersonas?.includes(g.personaId) ? { crewWarned: true } : {}),
+      ...(g.personaId && flaggedPersonas?.includes(g.personaId) ? { coHostWarned: true } : {}),
     };
   });
 }

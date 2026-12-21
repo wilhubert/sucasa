@@ -58,7 +58,7 @@ export function createGame(
     log: [],
     postcards: [],
     season: { index: 1, day: 0 },
-    crewAssists: 0,
+    coHostAssists: 0,
     flaggedPersonas: [],
   };
 }
@@ -84,7 +84,7 @@ export function previewDay(state: GameState, cfg: GameConfig = CONFIG, homeId?: 
       blockers,
       fits: blockers.length === 0 && home.rate <= g.effectiveBudget,
       priceRatio: priceRatioFor(home.rate, g.effectiveBudget),
-      ...(g.personaId && state.flaggedPersonas.includes(g.personaId) ? { crewWarned: true } : {}),
+      ...(g.personaId && state.flaggedPersonas.includes(g.personaId) ? { coHostWarned: true } : {}),
     };
   });
   const conflict = bookingConflictFor(
@@ -210,7 +210,7 @@ export function playDay(
     home.amenities = clampAmenities(cfg, home.amenities);
 
     // Amenity breakdown answer: a steep solo rush repair from the pot, a
-    // crewmate supply/repair boost paid with crew assists, or absorb the
+    // co-host supply/repair boost paid with co-host assists, or absorb the
     // review hit on every stay of the day.
     let amenityPenalty = 0;
     if (plan.amenityIssue) {
@@ -218,8 +218,8 @@ export function playDay(
       const response = decision?.amenityIssueResponse;
       if (response === 'rush' && s.pot >= issue.rushRepairCost) {
         spendTotal += spend(s, issue.rushRepairCost, day, `Rush repair (${issue.label})`);
-      } else if (response === 'crew' && s.crewAssists >= cfg.amenityIssue.crewFixAssists) {
-        s.crewAssists -= cfg.amenityIssue.crewFixAssists;
+      } else if (response === 'cohost' && s.coHostAssists >= cfg.amenityIssue.coHostFixAssists) {
+        s.coHostAssists -= cfg.amenityIssue.coHostFixAssists;
       } else {
         amenityPenalty = issue.reviewPenalty;
       }
@@ -228,7 +228,7 @@ export function playDay(
     // Active members walk every arrival in booking order: turned-away guests
     // never take a slot (someone else may book in their place), but turning
     // away a guest who would have booked costs word-of-mouth fame — unless
-    // the booking carried red-flag clues, which is free and warns the crew.
+    // the booking carried red-flag clues, which is free and warns your co-hosts.
     // Sitter homes only sometimes get a guest, auto-hosted at the standing rate.
     const arrivals = plan.arrivals;
     const sitterRng = rngFor(s.seed, 'sitter', day, home.id);
@@ -244,7 +244,7 @@ export function playDay(
     let income = 0;
     let staysToday = 0;
     let refusedFame = 0;
-    let crewAssistsGained = 0;
+    let coHostAssistsGained = 0;
     let noiseStrikes = 0;
     let requestAccepted = false;
     let turnoverCrunch = false;
@@ -255,7 +255,7 @@ export function playDay(
     /** Resolve one candidate's stay attempt and apply income, wear and fame. */
     const hostGuest = (
       guest: (typeof arrivals)[number],
-      flags: { viaCrew?: boolean; extraFame?: number } = {}
+      flags: { viaCoHost?: boolean; extraFame?: number } = {}
     ): boolean => {
       const result = attemptStay(cfg, {
         seed: s.seed,
@@ -266,7 +266,7 @@ export function playDay(
         personaId: guest.personaId,
         redFlag: !!guest.redFlagNote,
         requestDeclined: decision?.requestChoices?.[guest.id] === 'decline',
-        viaCrew: flags.viaCrew ?? guest.viaCrew,
+        viaCoHost: flags.viaCoHost ?? guest.viaCoHost,
         amenityIssuePenalty: amenityPenalty,
       });
       results.push(result);
@@ -281,7 +281,7 @@ export function playDay(
         hospitalityXpGained += xpForStay(cfg, result.review.score);
       }
 
-      // Fame beyond normal wear: VIP critic verdicts and crew standby thanks.
+      // Fame beyond normal wear: VIP critic verdicts and co-host standby thanks.
       const fameExtra = (result.fameBonus ?? 0) + (flags.extraFame ?? 0);
       if (fameExtra !== 0) home.fame = clampFame(cfg, home.fame + fameExtra);
 
@@ -305,7 +305,7 @@ export function playDay(
       return true;
     };
 
-    // Crew standby: an overbooked crewmate's waitlisted guest fills the slot
+    // Co-host standby: an overbooked co-host's waitlisted guest fills the slot
     // the last-minute cancellation left open, before doors open — so the
     // referral is hosted before the day's walk-in wear can turn them away.
     if (mode === 'active' && decision?.acceptReferral && plan.referral && staysToday < capacity) {
@@ -315,9 +315,9 @@ export function playDay(
           segment: plan.referral.segment,
           personaId: plan.referral.personaId,
           effectiveBudget: plan.referral.effectiveBudget,
-          viaCrew: true,
+          viaCoHost: true,
         },
-        { viaCrew: true, extraFame: cfg.booking.referral.fameBonus }
+        { viaCoHost: true, extraFame: cfg.booking.referral.fameBonus }
       );
     }
 
@@ -325,7 +325,7 @@ export function playDay(
       if (declined.has(guest.id)) {
         // Would this guest have stayed? Same gates and price/capacity rules
         // as a real booking; if so, the refusal costs fame. Red-flag
-        // turn-aways are free and flag the guest for the crew instead.
+        // turn-aways are free and flag the guest for your co-hosts instead.
         const blockers = guestBlockers(cfg, home, guest.segment, eventId, guest.personaId);
         const wouldBook =
           staysToday < capacity &&
@@ -347,12 +347,12 @@ export function playDay(
         continue;
       }
       // The contested slot: the runner-up of a booking conflict never takes
-      // it. Passed to the crew, they earn the player a crew assist and a
+      // it. Passed to a co-host, they earn the player a co-host assist and a
       // little fame; declined, the turn-away is free.
       if (conflictLoserId !== undefined && guest.id === conflictLoserId) {
-        if (conflictChoice?.runnerUpToCrew) {
-          crewAssistsGained += cfg.booking.conflict.passToCrewAssists;
-          home.fame = clampFame(cfg, home.fame + cfg.booking.conflict.passToCrewFame);
+        if (conflictChoice?.runnerUpToCoHost) {
+          coHostAssistsGained += cfg.booking.conflict.passToCoHostAssists;
+          home.fame = clampFame(cfg, home.fame + cfg.booking.conflict.passToCoHostFame);
         }
         continue;
       }
@@ -370,7 +370,7 @@ export function playDay(
       turnoverCrunch = true;
     }
 
-    s.crewAssists += crewAssistsGained;
+    s.coHostAssists += coHostAssistsGained;
 
     const upkeep = Math.min(s.pot, group.upkeepPerDay);
     if (upkeep > 0) spendTotal += spend(s, upkeep, day, `Upkeep (${group.label})`);
@@ -382,7 +382,7 @@ export function playDay(
       income,
       upkeep,
       refusedFame,
-      ...(crewAssistsGained !== 0 ? { crewAssistsGained } : {}),
+      ...(coHostAssistsGained !== 0 ? { coHostAssistsGained } : {}),
       ...(noiseStrikes !== 0 ? { noiseStrikes } : {}),
       ...(turnoverCrunch ? { turnoverCrunch: true } : {}),
     });

@@ -1,15 +1,15 @@
-// Crew Map (design spec: crew_map_desktop + crew_map_mobile): illustrated
+// Co-host Map (design source screens: crew_map_desktop + crew_map_mobile): illustrated
 // world map with floating avatar pins (translate(-50%,-50%) + floatPin
 // animation), a 400x300 SVG overlay (preserveAspectRatio="none") for the
-// dashed quadratic Bézier arcs, a quick crew strip under the map, and the
+// dashed quadratic Bézier arcs, a quick co-host strip under the map, and the
 // postcard/home-base column on the right. Friend times tick live.
 
 import { useEffect, useState } from 'react';
-import type { CrewReferralOffer, LocationPresetId } from '../../engine/types';
+import type { CoHostReferralOffer, LocationPresetId } from '../../engine/types';
 import { Button, Icon, Page } from '../ui/bits';
 import { guestById } from '../data/guests';
 import {
-  CREW,
+  CO_HOSTS,
   FEEL_PRESETS,
   HOME_BASE_CITIES,
   IMAGES,
@@ -20,9 +20,9 @@ import {
   hourDiffFrom,
   localTimeIn,
   probeGeolocation,
-  type CrewMember,
+  type CoHost,
   type YourSpot,
-} from '../crew';
+} from '../cohosts';
 
 const WAVES_KEY = 'sucasa-waves-v1';
 
@@ -34,14 +34,14 @@ function loadWaves(): Set<string> {
   }
 }
 
-export function CrewMap({
+export function CoHostMap({
   mode,
   spot,
   setSpot,
   location,
   onSetLocation,
   playerName,
-  crewAssists,
+  coHostAssists,
   referral,
   acceptReferral,
   onAcceptReferral,
@@ -54,19 +54,19 @@ export function CrewMap({
   location: LocationPresetId;
   onSetLocation: (loc: LocationPresetId) => void;
   playerName: string;
-  /** Co-op currency from passing guests to the crew (visit mode). */
-  crewAssists?: number;
-  /** An overbooked crewmate's waitlisted guest for the player's open slot. */
-  referral?: CrewReferralOffer;
+  /** Co-op currency from passing guests to co-hosts (visit mode). */
+  coHostAssists?: number;
+  /** An overbooked co-host's waitlisted guest for the player's open slot. */
+  referral?: CoHostReferralOffer;
   /** Whether the player already accepted the referral. */
   acceptReferral?: boolean;
   onAcceptReferral?: () => void;
   onPlace: () => void;
   onBack: () => void;
 }) {
-  const [selected, setSelected] = useState<{ kind: 'you' } | { kind: 'crew'; member: CrewMember }>({
-    kind: 'crew',
-    member: CREW[0],
+  const [selected, setSelected] = useState<{ kind: 'you' } | { kind: 'cohost'; member: CoHost }>({
+    kind: 'cohost',
+    member: CO_HOSTS[0],
   });
   const [waves, setWaves] = useState<Set<string>>(() => loadWaves());
   const [now, setNow] = useState(() => new Date());
@@ -97,7 +97,7 @@ export function CrewMap({
 
   const feel = FEEL_PRESETS.find((f) => f.id === location) ?? FEEL_PRESETS[0];
   const unlocked = [...new Set([...spot.unlocks, ...feel.unlocks])];
-  const isSelected = (id: string) => selected.kind === 'crew' && selected.member.id === id;
+  const isSelected = (id: string) => selected.kind === 'cohost' && selected.member.id === id;
 
   return (
     <Page maxW="md:max-w-7xl" className="md:gap-gutter-xl">
@@ -112,16 +112,16 @@ export function CrewMap({
           </div>
         </div>
         <span className="font-body text-label-lg text-light-on-surface-variant whitespace-nowrap">
-          {mode === 'onboarding' ? 'Step 1 of 3 · SuCasa' : `${waves.size}/${CREW.length} waved`}
+          {mode === 'onboarding' ? 'Step 1 of 3 · SuCasa' : `${waves.size}/${CO_HOSTS.length} waved`}
         </span>
       </header>
 
-      {mode === 'visit' && crewAssists !== undefined && (
+      {mode === 'visit' && coHostAssists !== undefined && (
         <div className="inline-flex items-center gap-gutter-sm px-gutter-md py-gutter-xs rounded-full bg-light-secondary-container text-light-on-secondary-container self-start">
           <Icon name="volunteer_activism" className="text-base" />
           <span className="font-body text-label-sm">
-            {crewAssists} crew assist{crewAssists === 1 ? '' : 's'} — earned by passing guests to
-            the crew, spent on repairs
+            {coHostAssists} co-host assist{coHostAssists === 1 ? '' : 's'} — earned by passing guests to
+            co-hosts, spent on repairs
           </span>
         </div>
       )}
@@ -133,7 +133,7 @@ export function CrewMap({
         {/* Heading + intro (right column top on desktop) */}
         <div className="flex flex-col gap-gutter-xs md:col-start-2 md:row-start-1">
           <h1 className="font-headline text-headline-lg-mobile md:text-headline-lg text-light-on-surface">
-            Your crew across the world
+            Your co-hosts across the world
           </h1>
           <p className="font-body text-body-sm md:text-body-md text-light-on-surface-variant text-pretty">
             See what time it is at your friends&rsquo; guesthouses, send a quick wave across the
@@ -141,7 +141,7 @@ export function CrewMap({
           </p>
         </div>
 
-        {/* Left: the connected crew world map + quick crew strip */}
+        {/* Left: the connected co-host world map + quick co-host strip */}
         <div className="flex flex-col gap-gutter-md md:col-start-1 md:row-start-1 md:row-span-5">
           <div className="relative w-full aspect-[4/3] md:aspect-auto md:flex-1 md:min-h-[460px] rounded-xl overflow-hidden shadow-md border border-light-outline-variant/50 bg-light-surface-container">
             <img
@@ -156,7 +156,7 @@ export function CrewMap({
               className="pointer-events-none absolute inset-0 w-full h-full"
               preserveAspectRatio="none"
             >
-              {CREW.map((m) => (
+              {CO_HOSTS.map((m) => (
                 <path
                   key={m.id}
                   d={`M ${spot.svg.x} ${spot.svg.y} Q ${m.ctrl.x} ${m.ctrl.y} ${m.svg.x} ${m.svg.y}`}
@@ -173,7 +173,7 @@ export function CrewMap({
             <div className="pointer-events-none absolute top-gutter-md left-gutter-md px-gutter-md py-gutter-xs rounded-full bg-light-inverse-surface/90 text-light-inverse-on-surface inline-flex items-center gap-gutter-xs shadow-sm">
               <span className="w-2 h-2 rounded-full bg-success inline-block" />
               <span className="font-mono text-mono-sm tabular-nums">
-                {CREW.length} friends abroad · Live time zones
+                {CO_HOSTS.length} friends abroad · Live time zones
               </span>
             </div>
 
@@ -182,7 +182,7 @@ export function CrewMap({
               type="button"
               style={{ left: `${spot.pin.left}%`, top: `${spot.pin.top}%` }}
               onClick={() => setSelected({ kind: 'you' })}
-              className="crew-pin absolute z-20 flex flex-col items-center group rounded-full focus-visible:ring-2 focus-visible:ring-light-primary"
+              className="cohost-pin absolute z-20 flex flex-col items-center group rounded-full focus-visible:ring-2 focus-visible:ring-light-primary"
               aria-label={`Your pin in ${spot.label}`}
             >
               <span className="w-12 h-12 rounded-full p-0.5 bg-light-primary shadow-md ring-2 ring-light-surface-container-lowest overflow-hidden transition-transform group-hover:scale-105">
@@ -198,12 +198,12 @@ export function CrewMap({
             </button>
 
             {/* Friend pins */}
-            {CREW.map((m) => (
+            {CO_HOSTS.map((m) => (
               <button
                 key={m.id}
                 type="button"
                 style={{ left: `${m.pin.left}%`, top: `${m.pin.top}%` }}
-                onClick={() => setSelected({ kind: 'crew', member: m })}
+                onClick={() => setSelected({ kind: 'cohost', member: m })}
                 className={`${m.float} absolute z-10 flex flex-col items-center group rounded-full focus-visible:ring-2 focus-visible:ring-light-primary`}
                 aria-label={`${m.name} in ${m.city}`}
               >
@@ -223,13 +223,13 @@ export function CrewMap({
             ))}
           </div>
 
-          {/* Quick crew strip */}
+          {/* Quick co-host strip */}
           <div className="grid grid-cols-3 gap-gutter-sm">
-            {CREW.map((m) => (
+            {CO_HOSTS.map((m) => (
               <button
                 key={m.id}
                 type="button"
-                onClick={() => setSelected({ kind: 'crew', member: m })}
+                onClick={() => setSelected({ kind: 'cohost', member: m })}
                 className={`rounded-xl p-gutter-sm flex items-center gap-gutter-sm text-left ${
                   isSelected(m.id)
                     ? 'bg-light-surface-container-lowest border border-light-primary shadow-sm'
@@ -258,26 +258,26 @@ export function CrewMap({
           </div>
         </div>
 
-        {/* Crew standby: an overbooked crewmate's guest for the open slot */}
+        {/* Co-host standby: an overbooked co-host's guest for the open slot */}
         {mode === 'visit' && referral && (
           <article
             className="rounded-xl bg-light-surface-container-lowest border border-light-tertiary/50 p-gutter-lg shadow-sm flex flex-col gap-gutter-sm md:col-start-2 md:row-start-2"
-            aria-label="Crew standby referral"
+            aria-label="Co-host standby referral"
           >
             <div className="flex items-start gap-gutter-md">
               <div className="w-10 h-10 rounded-full bg-light-secondary-container text-light-tertiary flex items-center justify-center shrink-0">
                 <Icon name="connecting_airports" />
               </div>
               <div className="min-w-0">
-                <span className="font-body text-label-sm text-light-tertiary">Crew standby</span>
+                <span className="font-body text-label-sm text-light-tertiary">Co-host standby</span>
                 <h2 className="font-body text-title-md text-light-on-surface">
-                  {CREW[0].name} is overbooked
+                  {CO_HOSTS[0].name} is overbooked
                 </h2>
                 <p className="font-body text-body-sm text-light-on-surface-variant text-pretty mt-gutter-xs">
                   {(() => {
                     const persona = guestById(referral.personaId);
                     return acceptReferral
-                      ? `${persona ? persona.name : 'Their guest'} takes your open slot when doors open — the crew owes you one.`
+                      ? `${persona ? persona.name : 'Their guest'} takes your open slot when doors open — your co-host owes you one.`
                       : `${persona ? persona.name : 'A waitlisted guest'} can fill the slot today's cancellation left open, before doors open.`;
                   })()}
                 </p>
@@ -298,7 +298,7 @@ export function CrewMap({
 
         {/* Focused friend postcard (right column) */}
         <article className="rounded-xl bg-light-surface-container-lowest border border-light-outline-variant/60 p-gutter-lg shadow-sm flex flex-col gap-gutter-md md:col-start-2 md:row-start-3">
-          {selected.kind === 'crew' ? (
+          {selected.kind === 'cohost' ? (
             <>
               <div className="flex items-center gap-gutter-md">
                 <img

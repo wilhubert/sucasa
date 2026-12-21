@@ -14,14 +14,18 @@ export function loadGame(): GameState | null {
     const state = JSON.parse(raw) as GameState;
     // v0.3 migration: homes gain `rooms` and `actionCounts` mid-prototype.
     // v0.4: `decorTags` (gameplay tags from placed decor) default to none.
-    // v0.5: `crewAssists` (co-op currency) and `flaggedPersonas` (crew
+    // v0.5: `coHostAssists` (co-op currency) and `flaggedPersonas` (co-host
     // warnings from red-flag turn-aways) join the state.
     for (const home of state.homes ?? []) {
       if (home.rooms === undefined) home.rooms = 0;
       if (home.actionCounts === undefined) home.actionCounts = {};
       if (home.decorTags === undefined) home.decorTags = [];
     }
-    if (state.crewAssists === undefined) state.crewAssists = 0;
+    if (state.coHostAssists === undefined) {
+      // v0.6 rename: the co-op currency used to be `crewAssists`.
+      const legacy = state as GameState & { crewAssists?: number };
+      state.coHostAssists = legacy.crewAssists ?? 0;
+    }
     if (state.flaggedPersonas === undefined) state.flaggedPersonas = [];
     return state;
   } catch {

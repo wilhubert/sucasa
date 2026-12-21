@@ -1,4 +1,4 @@
-// Crew challenges (spec 5.9).
+// Co-host challenges (spec 5.9).
 
 import type { GameConfig } from './config';
 import type { ChallengeResponse, ChallengeState, GameState } from './types';

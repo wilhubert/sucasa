@@ -182,16 +182,16 @@ export function EndOfDay({
                 Pot ${log.potAfter}
               </span>
             </div>
-            {((homeLog?.crewAssistsGained ?? 0) > 0 ||
+            {((homeLog?.coHostAssistsGained ?? 0) > 0 ||
               (homeLog?.noiseStrikes ?? 0) > 0 ||
               homeLog?.turnoverCrunch ||
-              state.crewAssists > 0) && (
+              state.coHostAssists > 0) && (
               <div className="flex flex-wrap gap-gutter-xs">
-                {(homeLog?.crewAssistsGained ?? 0) > 0 && (
+                {(homeLog?.coHostAssistsGained ?? 0) > 0 && (
                   <span className="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-secondary-container text-light-on-secondary-container font-body text-label-sm">
                     <Icon name="volunteer_activism" className="text-sm" />
-                    +{homeLog!.crewAssistsGained} crew assist
-                    {homeLog!.crewAssistsGained === 1 ? '' : 's'} (total {state.crewAssists})
+                    +{homeLog!.coHostAssistsGained} co-host assist
+                    {homeLog!.coHostAssistsGained === 1 ? '' : 's'} (total {state.coHostAssists})
                   </span>
                 )}
                 {(homeLog?.noiseStrikes ?? 0) > 0 && (
@@ -214,7 +214,7 @@ export function EndOfDay({
           <section className="rounded-xl bg-light-surface-container-lowest p-gutter-lg md:p-gutter-xl border border-light-outline-variant/40 shadow-sm flex flex-col gap-gutter-md">
             <div className="flex items-center justify-between">
               <h2 className="font-headline text-headline-md text-light-on-surface">
-                Send a postcard to the crew?
+                Send a postcard to your co-hosts?
               </h2>
               <span className="font-body text-label-sm text-light-on-surface-variant">
                 Optional
@@ -230,7 +230,7 @@ export function EndOfDay({
             <div className="flex items-center justify-between gap-gutter-sm">
               {sent ? (
                 <span className="font-body text-body-sm text-success">
-                  Postcard tucked in the crew's mailbox.
+                  Postcard tucked in your co-hosts' mailbox.
                 </span>
               ) : (
                 <span />

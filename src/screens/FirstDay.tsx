@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { CONFIG } from '../../engine/config';
 import type { DayPreview, GameState } from '../../engine/types';
 import { Button, Icon, Page } from '../ui/bits';
-import { IMAGES } from '../crew';
+import { IMAGES } from '../cohosts';
 import { archetypeLabelOf, guestById } from '../data/guests';
 
 export function FirstDay({

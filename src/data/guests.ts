@@ -20,7 +20,7 @@ import type { SegmentId, StayResult } from '../../engine/types';
 export type ArchetypeId =
   | 'quietSeeker'
   | 'natureDog'
-  | 'crewHopper'
+  | 'coHostHopper'
   | 'slowTraveler'
   | 'craftBuff'
   | 'nightOwl'
@@ -83,11 +83,11 @@ export const ARCHETYPES: Record<ArchetypeId, Archetype> = {
       apartment: 0.2, cityHouse: 0.2, loft: 0.2,
     },
   },
-  crewHopper: {
-    id: 'crewHopper',
-    label: 'Crew Hopper',
+  coHostHopper: {
+    id: 'coHostHopper',
+    label: 'Co-host Hopper',
     segment: 'budgetTraveler',
-    blurb: 'Short stopovers anywhere the crew flies',
+    blurb: 'Short stopovers anywhere the co-hosts fly',
     houses: {
       houseboat: 1.5, treehouse: 1.5, windmill: 1.5, lighthouse: 1.5,
       apartment: 1.5, cityHouse: 1.5, loft: 1.5,
@@ -273,24 +273,24 @@ export const GUESTS: GuestPersona[] = [
     'Clover found the sunny patch by the door and stayed there. So did we.',
     'Nowhere for Clover to run — we cut the trip short.'),
 
-  // --- Crew Hopper ---
-  persona('sora', 'Sora', 'crewHopper', '/images/personas/guest_crew_hopper.jpg', 'Seoul',
+  // --- Co-host Hopper ---
+  persona('sora', 'Sora', 'coHostHopper', '/images/personas/guest_hopper_sora.jpg', 'Seoul',
     ['workspace', 'food', 'nightlife'], false, 1,
     'Fast wifi, faster checkout. Exactly what I needed between flights.',
     'The wifi wobbled and so did my deadlines.'),
-  persona('milo', 'Milo', 'crewHopper', '/images/personas/guest_crew_milo.jpg', 'Naples',
+  persona('milo', 'Milo', 'coHostHopper', '/images/personas/guest_hopper_milo.jpg', 'Naples',
     ['workspace', 'food'], false, 1,
     'Cheap, cheerful, and the desk chair did not fight me. Ideal stopover.',
     'Fine for a night, but the desk was a cereal box.'),
-  persona('priya', 'Priya', 'crewHopper', '/images/personas/guest_crew_priya.jpg', 'Bengaluru',
+  persona('priya', 'Priya', 'coHostHopper', '/images/personas/guest_hopper_priya.jpg', 'Bengaluru',
     ['workspace', 'food', 'nightlife'], false, 2,
     'Plug sockets in all the right places. For a hopper, that is luxury.',
     'I have slept in better airports, honestly.'),
-  persona('tessa', 'Tessa', 'crewHopper', '/images/personas/guest_crew_tessa.jpg', 'Austin',
+  persona('tessa', 'Tessa', 'coHostHopper', '/images/personas/guest_hopper_tessa.jpg', 'Austin',
     ['workspace', 'nightlife'], false, 1,
     'The whole place runs like a good connection — quick and smooth.',
     'Slow keys, slower coffee. I had a train to catch.'),
-  persona('nico', 'Nico', 'crewHopper', '/images/personas/guest_crew_nico.jpg', 'Marseille',
+  persona('nico', 'Nico', 'coHostHopper', '/images/personas/guest_hopper_nico.jpg', 'Marseille',
     ['workspace', 'food'], false, 2,
     'A shower, a bunk, a map on the wall. Stopover gold.',
     'The bed creaked like it resented my backpack.'),
@@ -425,7 +425,7 @@ export const GUESTS: GuestPersona[] = [
   persona('jay', 'Jay', 'partyRisk', '/images/personas/guest_party_jay.jpg', 'Berlin',
     ['nightlife', 'music'], false, 2,
     'We took the party to the club and came home quiet as mice. Well, quiet-ish.',
-    'The crew next door gave us a warning before the host even woke up.'),
+    'The friends next door gave us a warning before the host even woke up.'),
 
   // --- VIP Critic ---
   persona('celeste', 'Celeste', 'vipCritic', '/images/personas/guest_critic_celeste.jpg', 'Paris',
@@ -478,7 +478,7 @@ export const GUESTS: GuestPersona[] = [
     'We asked for an early check-in and got a locked door and a shrug.'),
   persona('rosa-carlos', 'Rosa & Carlos', 'eventGroup', '/images/personas/guest_event_rosacarlos.jpg', 'Havana',
     ['space', 'food'], false, 4,
-    'The whole crew under one roof for the wedding. Worth every coin.',
+    'Our whole crowd under one roof for the wedding. Worth every coin.',
     'Late check-out was declined, so we changed outfits in the taxi.'),
   persona('kim-sam', 'Kim & Sam', 'eventGroup', '/images/personas/guest_event_kimsam.jpg', 'Busan',
     ['space', 'food', 'games'], false, 3,
