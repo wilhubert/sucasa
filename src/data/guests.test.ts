@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { existsSync } from 'node:fs';
 import { CONFIG } from '../../engine/config';
 import {
   ARCHETYPES,
@@ -17,8 +18,8 @@ const ALL_ACCOMMODATIONS = Object.values(CONFIG.groups).flatMap((g) =>
 const SOOTHABLE_TAGS = new Set(['quiet', 'pets', 'nightlife', 'food', 'nature']);
 
 describe('guest registry', () => {
-  it('has exactly 40 guests, 5 per archetype across all 8 archetypes', () => {
-    expect(GUESTS).toHaveLength(40);
+  it('has exactly 60 guests, 5 per archetype across all 12 archetypes', () => {
+    expect(GUESTS).toHaveLength(60);
     for (const id of Object.keys(ARCHETYPES) as ArchetypeId[]) {
       const pool = GUESTS.filter((g) => g.archetype === id);
       expect(pool, id).toHaveLength(5);
@@ -26,10 +27,16 @@ describe('guest registry', () => {
   });
 
   it('has unique ids and avatars, and every avatar file name is unique', () => {
-    expect(new Set(GUESTS.map((g) => g.id)).size).toBe(40);
-    expect(new Set(GUESTS.map((g) => g.avatar)).size).toBe(40);
+    expect(new Set(GUESTS.map((g) => g.id)).size).toBe(60);
+    expect(new Set(GUESTS.map((g) => g.avatar)).size).toBe(60);
     for (const g of GUESTS) {
       expect(g.avatar).toMatch(/^\/images\/personas\/guest_[a-z0-9_]+\.jpg$/);
+    }
+  });
+
+  it('points every avatar at a real portrait file in public/images/personas', () => {
+    for (const g of GUESTS) {
+      expect(existsSync(`public${g.avatar}`), g.avatar).toBe(true);
     }
   });
 
@@ -58,7 +65,7 @@ describe('guest registry', () => {
 
   it('injects the full registry into the game config the app plays with', () => {
     expect(GAME_CONFIG.personas).toBeDefined();
-    expect(GAME_CONFIG.personas!.guests).toHaveLength(40);
+    expect(GAME_CONFIG.personas!.guests).toHaveLength(60);
     expect(GAME_CONFIG.personas!.offTypeChance).toBe(CONFIG.personas!.offTypeChance);
     const first = GAME_CONFIG.personas!.guests[0];
     expect(first.houses).toBe(GUESTS[0].preferredHouses);

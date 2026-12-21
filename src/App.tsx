@@ -9,6 +9,7 @@ import type { DayLog, GameState } from '../engine/types';
 import { previewDay, playDay } from '../engine/tick';
 import { canPerformAction } from '../engine/actions';
 import { clampAmenities, clampNoise } from '../engine/homes';
+import { postHostReply } from '../engine/reviews';
 import { clearGame, loadGame, newGame, saveGame } from './store';
 import { GAME_CONFIG } from './data/guests';
 import type { Pending } from './screens/shared';
@@ -23,6 +24,7 @@ import { Reviews } from './screens/Reviews';
 import { CrewMap } from './screens/CrewMap';
 import { EndOfDay } from './screens/EndOfDay';
 import { WelcomeBack } from './screens/WelcomeBack';
+import { GuestDirectory } from './screens/GuestDirectory';
 
 type View =
   | 'join'
@@ -35,6 +37,7 @@ type View =
   | 'manage'
   | 'reviews'
   | 'crewmap'
+  | 'directory'
   | 'endofday';
 
 const NAME_KEY = 'sucasa-player-name-v1';
@@ -110,13 +113,26 @@ export default function App() {
   );
 
   function freshPending(s: GameState | null): Pending {
-    if (!s) return { rate: 0, actions: new Set(), declined: new Set(), challengeChoices: {} };
+    if (!s) {
+      return {
+        rate: 0,
+        actions: new Set(),
+        declined: new Set(),
+        challengeChoices: {},
+        conflictChoices: {},
+        requestChoices: {},
+        acceptReferral: false,
+      };
+    }
     // Suggestions are shown as hints only — the player opts in to every expense.
     return {
       rate: s.homes[0].rate,
       actions: new Set(),
       declined: new Set(),
       challengeChoices: {},
+      conflictChoices: {},
+      requestChoices: {},
+      acceptReferral: false,
     };
   }
 
@@ -258,6 +274,10 @@ export default function App() {
               .filter((ch) => pending.challengeChoices[ch.id])
               .map((ch) => [ch.type, pending.challengeChoices[ch.id]])
           ),
+          conflictChoices: preview.conflicts.length > 0 ? pending.conflictChoices : undefined,
+          requestChoices: Object.keys(pending.requestChoices).length > 0 ? pending.requestChoices : undefined,
+          ...(pending.amenityIssue ? { amenityIssueResponse: pending.amenityIssue } : {}),
+          ...(preview.referral ? { acceptReferral: pending.acceptReferral } : {}),
         },
       ],
       GAME_CONFIG
@@ -265,6 +285,20 @@ export default function App() {
     setState(played.state);
     setEndOfDayLog(played.log);
     setView('endofday');
+  };
+
+  // Host reply on a sub-4-star checkout review: recovers lost fame and marks
+  // the review as replied (engine handles the pot/ledger for perks).
+  const postReply = (reviewIndex: number, optionId: string) => {
+    const s = structuredClone(state);
+    postHostReply(GAME_CONFIG, s, home.id, reviewIndex, optionId);
+    setState(s);
+  };
+
+  // Crew standby: accept the overbooked crewmate's waitlisted guest for the
+  // slot the last-minute cancellation left open (before doors open).
+  const acceptReferral = () => {
+    setPending((p) => ({ ...p, acceptReferral: true }));
   };
 
   const sendPostcard = (text: string) => {
@@ -298,7 +332,12 @@ export default function App() {
           onManage={() => setView('manage')}
           onReviews={() => setView('reviews')}
           onCrewMap={() => setView('crewmap')}
+          onDirectory={() => setView('directory')}
         />
+      )}
+
+      {view === 'directory' && (
+        <GuestDirectory state={state} onBack={() => setView('overview')} />
       )}
 
       {view === 'house' && (
@@ -308,6 +347,8 @@ export default function App() {
           houseImage={houseImage}
           houseTitle={houseTitle}
           declined={pending.declined}
+          pending={pending}
+          setPending={setPending}
           onToggleDecline={(id) =>
             setPending((p) => {
               const declined = new Set(p.declined);
@@ -342,6 +383,7 @@ export default function App() {
           houseTitle={houseTitle}
           onBack={() => setView('house')}
           onManage={() => setView('manage')}
+          onReply={postReply}
         />
       )}
 
@@ -353,6 +395,10 @@ export default function App() {
           location={home.location}
           onSetLocation={setLocation}
           playerName={playerName}
+          crewAssists={state.crewAssists}
+          referral={preview.referral}
+          acceptReferral={pending.acceptReferral}
+          onAcceptReferral={acceptReferral}
           onPlace={() => setView('house')}
           onBack={() => setView('overview')}
         />

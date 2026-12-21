@@ -1,4 +1,4 @@
-// The 40-guest persona registry (build step: "exported guest personas").
+// The 60-guest persona registry (build step: "exported guest personas").
 // Every arrival in the game gets one of these guests behind it: the engine
 // picks personas by weighted house affinity (with a ~15% off-type chance)
 // via GAME_CONFIG below; the UI renders the portraits and quotes from here.
@@ -25,7 +25,11 @@ export type ArchetypeId =
   | 'craftBuff'
   | 'nightOwl'
   | 'family'
-  | 'foodieCat';
+  | 'foodieCat'
+  | 'partyRisk'
+  | 'vipCritic'
+  | 'wellness'
+  | 'eventGroup';
 
 export interface Archetype {
   id: ArchetypeId;
@@ -148,6 +152,54 @@ export const ARCHETYPES: Record<ArchetypeId, Archetype> = {
       manorWing: 1.5, castle: 1.2, riad: 1,
       cottage: 0.8, farmhouse: 0.8, cabin: 0.6, chalet: 0.6,
       treehouse: 0.5, windmill: 0.5, lighthouse: 0.5,
+    },
+  },
+  partyRisk: {
+    id: 'partyRisk',
+    label: 'Party-Risk',
+    segment: 'businessTraveler',
+    blurb: 'High payout, but the booking note may carry red flags',
+    houses: {
+      loft: 5, apartment: 4.5, cityHouse: 4, houseboat: 3,
+      windmill: 1.5, lighthouse: 1.5, treehouse: 1,
+      manorWing: 0.8, castle: 0.8, riad: 0.8,
+      cottage: 0.5, cabin: 0.5, farmhouse: 0.5, chalet: 0.5,
+    },
+  },
+  vipCritic: {
+    id: 'vipCritic',
+    label: 'VIP Critic',
+    segment: 'businessTraveler',
+    blurb: 'Big fame and rating swing on how spotless the house is',
+    houses: {
+      manorWing: 4.5, castle: 4.5, riad: 4, loft: 3.5,
+      apartment: 3, cityHouse: 3, houseboat: 2.5,
+      cottage: 2, farmhouse: 2, cabin: 2, chalet: 2,
+      treehouse: 1.5, windmill: 1.5, lighthouse: 1.5,
+    },
+  },
+  wellness: {
+    id: 'wellness',
+    label: 'Wellness',
+    segment: 'couple',
+    blurb: 'Strict on quiet hours and turnover cleanliness',
+    houses: {
+      cottage: 5, cabin: 5, chalet: 4.5, farmhouse: 4.5,
+      treehouse: 4, windmill: 3, lighthouse: 2.5, riad: 2,
+      manorWing: 1.5, houseboat: 1.5, castle: 1.2,
+      loft: 0.8, apartment: 0.8, cityHouse: 0.6,
+    },
+  },
+  eventGroup: {
+    id: 'eventGroup',
+    label: 'Event Group',
+    segment: 'family',
+    blurb: 'High shared-pot income, often with early check-in or late check-out',
+    houses: {
+      farmhouse: 5, manorWing: 4.5, castle: 4, cottage: 4,
+      chalet: 3.5, cabin: 3, riad: 3, houseboat: 2.5,
+      windmill: 1.5, loft: 1.2, apartment: 1, cityHouse: 1,
+      treehouse: 1, lighthouse: 0.8,
     },
   },
 };
@@ -352,6 +404,94 @@ export const GUESTS: GuestPersona[] = [
     ['food', 'nightlife', 'breakfast'], true, 3,
     'Chai took the windowsill; I took the tapas street. Fair trade.',
     'Not a single good plate nearby. Chai\'s whiskers drooped.'),
+
+  // --- Party-Risk ---
+  persona('diego', 'Diego', 'partyRisk', '/images/personas/guest_party_diego.jpg', 'Ibiza',
+    ['nightlife', 'music'], false, 2,
+    'Best weekend of the year — the town was still talking about it Monday.',
+    'The neighbours knocked at midnight and the host looked mortified.'),
+  persona('chloe', 'Chloe', 'partyRisk', '/images/personas/guest_party_chloe.jpg', 'Miami',
+    ['nightlife'], false, 1,
+    'We kept it down after midnight, mostly. Great base for the night out.',
+    'The "quiet hours" speech came with the keys. We felt watched all night.'),
+  persona('rex', 'Rex', 'partyRisk', '/images/personas/guest_party_rex.jpg', 'Las Vegas',
+    ['nightlife', 'music'], false, 2,
+    'Crashed in at 3 AM, woke up rich in stories. The place survived us.',
+    'The place did not survive us. Sorry about the lamp — and the rug.'),
+  persona('tara', 'Tara', 'partyRisk', '/images/personas/guest_party_tara.jpg', 'Rio de Janeiro',
+    ['nightlife'], false, 1,
+    'A quick nightcap turned into a highlight. Zero regrets, five stars.',
+    'Thin walls, late music, one very unimpressed letter in the morning.'),
+  persona('jay', 'Jay', 'partyRisk', '/images/personas/guest_party_jay.jpg', 'Berlin',
+    ['nightlife', 'music'], false, 2,
+    'We took the party to the club and came home quiet as mice. Well, quiet-ish.',
+    'The crew next door gave us a warning before the host even woke up.'),
+
+  // --- VIP Critic ---
+  persona('celeste', 'Celeste', 'vipCritic', '/images/personas/guest_critic_celeste.jpg', 'Paris',
+    ['crafts', 'books', 'quiet'], false, 2,
+    'I came ready to nitpick and left taking notes for my own place. Rare.',
+    'The Wi-Fi died on arrival and stayed dead. My review wrote itself.'),
+  persona('arthur-vip', 'Arthur', 'vipCritic', '/images/personas/guest_critic_arthur.jpg', 'London',
+    ['books', 'quiet'], false, 3,
+    'Spotless, warm, everything worked. I will be quoting this stay for a season.',
+    'A broken amenity is a broken promise. One star for the honesty alone.'),
+  persona('mei', 'Mei', 'vipCritic', '/images/personas/guest_critic_mei.jpg', 'Singapore',
+    ['crafts', 'quiet'], false, 2,
+    'Immaculate turnover between guests — I inspected, I found nothing.',
+    'The heating gave up on night one and so did my goodwill.'),
+  persona('julian', 'Julian', 'vipCritic', '/images/personas/guest_critic_julian.jpg', 'Vienna',
+    ['books', 'crafts'], false, 4,
+    'Every amenity hummed, every corner gleamed. Fame well deserved.',
+    'I count working Wi-Fi as hygiene. This stay failed the count.'),
+  persona('paloma', 'Paloma', 'vipCritic', '/images/personas/guest_critic_paloma.jpg', 'Madrid',
+    ['quiet', 'books'], false, 3,
+    'A flawless house run by people who clearly care. Splendid.',
+    'Spotless houses forgive nothing when something breaks. Nothing did.'),
+
+  // --- Wellness ---
+  persona('amara', 'Amara', 'wellness', '/images/personas/guest_wellness_amara.jpg', 'Accra',
+    ['quiet', 'nature'], false, 5,
+    'Morning pages on the porch, silence by ten. My nervous system says thank you.',
+    'The turnover felt rushed — I found the last guest\'s confetti in the drawer.'),
+  persona('finn', 'Finn', 'wellness', '/images/personas/guest_wellness_finn.jpg', 'Reykjavík',
+    ['nature', 'quiet'], false, 4,
+    'Cold plunge, hot shower, quiet hall. I left lighter than I arrived.',
+    'Someone\'s playlist bled through the walls at 6 AM. Not the retreat I booked.'),
+  persona('leila', 'Leila', 'wellness', '/images/personas/guest_wellness_leila.jpg', 'Essaouira',
+    ['quiet'], false, 6,
+    'I stretched, I slept, I stayed a week longer than planned.',
+    'Rushed cleaning and a scented candle trying to hide it. My nose knows.'),
+  persona('noah', 'Noah', 'wellness', '/images/personas/guest_wellness_noah.jpg', 'Cape Town',
+    ['nature'], false, 4,
+    'Sunrise yoga with actual birdsong. The quiet here is a feature.',
+    'The "quiet hours" were more of a suggestion, apparently.'),
+  persona('yuna', 'Yuna', 'wellness', '/images/personas/guest_wellness_yuna.jpg', 'Seoul',
+    ['quiet', 'nature'], false, 5,
+    'Spotless room, soft towels, not a sound after nine. Healing done right.',
+    'Turnover day chaos — luggage in the hall, mops in the dawn.'),
+
+  // --- Event Group ---
+  persona('dev-maya', 'Dev & Maya', 'eventGroup', '/images/personas/guest_event_devmaya.jpg', 'Mumbai',
+    ['space', 'games', 'food'], false, 3,
+    'Six of us for the festival and the house took it like a champ.',
+    'We asked for an early check-in and got a locked door and a shrug.'),
+  persona('rosa-carlos', 'Rosa & Carlos', 'eventGroup', '/images/personas/guest_event_rosacarlos.jpg', 'Havana',
+    ['space', 'food'], false, 4,
+    'The whole crew under one roof for the wedding. Worth every coin.',
+    'Late check-out was declined, so we changed outfits in the taxi.'),
+  persona('kim-sam', 'Kim & Sam', 'eventGroup', '/images/personas/guest_event_kimsam.jpg', 'Busan',
+    ['space', 'food', 'games'], false, 3,
+    'Early in, late out, and the pot shared a very happy weekend.',
+    'The overlap with the last guests was… educational. Bring slippers.'),
+  persona('ollie-zara', 'Ollie & Zara', 'eventGroup', '/images/personas/guest_event_olliezara.jpg', 'Dublin',
+    ['space', 'games'], false, 2,
+    'The quiz team slept here and won here. Home advantage.',
+    'Zero prep between guests and it showed. We noticed, the judges would too.'),
+  persona('lin-bo', 'Lin & Bo', 'eventGroup', '/images/personas/guest_event_linbo.jpg', 'Chengdu',
+    ['space', 'food'], false, 4,
+    'Hotpot for twelve and the house still smelled like flowers after.',
+    'Half our group arrived early to a house that was not ready to have us.'),
 ];
 
 export const GUESTS_BY_ID: Record<string, GuestPersona> = Object.fromEntries(
@@ -378,6 +518,7 @@ export function personaRulesGuests(): PersonaRules['guests'] {
   return GUESTS.map((g) => ({
     id: g.id,
     segment: ARCHETYPES[g.archetype].segment,
+    archetype: g.archetype,
     houses: g.preferredHouses,
     likes: g.likes,
   }));

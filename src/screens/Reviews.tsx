@@ -4,6 +4,7 @@
 
 import { CONFIG } from '../../engine/config';
 import type { DayPreview, GameState, ReviewBreakdown } from '../../engine/types';
+import { canHostReply } from '../../engine/reviews';
 import { Button, Card, Icon, Page, Stars } from '../ui/bits';
 import { archetypeLabelOf, guestById } from '../data/guests';
 
@@ -14,6 +15,12 @@ const SEGMENT_LABEL_NOTE: Record<string, string> = {
   business: 'In town for work',
 };
 
+const ADJUST_LABEL: Partial<Record<keyof Omit<ReviewBreakdown, 'total'>, string>> = {
+  critic: 'Critic verdict',
+  amenityIssue: 'Broken amenity',
+  request: 'Declined request',
+};
+
 function factorChips(breakdown: ReviewBreakdown): { label: string; positive: boolean }[] {
   const entries: [keyof Omit<ReviewBreakdown, 'total'>, number][] = [
     ['cleanliness', breakdown.cleanliness],
@@ -22,18 +29,21 @@ function factorChips(breakdown: ReviewBreakdown): { label: string; positive: boo
     ['noise', breakdown.noise],
     ['priceValue', breakdown.priceValue],
     ['suspicion', breakdown.suspicion],
+    ['critic', breakdown.critic ?? 0],
+    ['amenityIssue', breakdown.amenityIssue ?? 0],
+    ['request', breakdown.request ?? 0],
   ];
   return entries
     .filter(([, v]) => Math.abs(v) >= 0.15)
     .sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))
-    .slice(0, 2)
+    .slice(0, 3)
     .map(([key, v]) => ({
       label: `${v >= 0 ? '+' : '-'}${
         key === 'priceValue'
           ? 'Price'
           : key === 'amenities'
             ? 'Things to do'
-            : key[0].toUpperCase() + key.slice(1)
+            : ADJUST_LABEL[key] ?? key[0].toUpperCase() + key.slice(1)
       }`,
       positive: v >= 0,
     }));
@@ -45,15 +55,23 @@ export function Reviews({
   houseTitle,
   onBack,
   onManage,
+  onReply,
 }: {
   state: GameState;
   preview: DayPreview;
   houseTitle: string;
   onBack: () => void;
   onManage: () => void;
+  /** Posts a host reply under the review at home.reviews[reviewIndex]. */
+  onReply: (reviewIndex: number, optionId: string) => void;
 }) {
   const home = state.homes[0];
-  const reviews = [...home.reviews].reverse().slice(0, 4);
+  // Newest first for display, but each keeps its index into home.reviews so
+  // replies land on the right review.
+  const reviews = home.reviews
+    .map((review, index) => ({ review, index }))
+    .slice(-4)
+    .reverse();
   const lastStayCoins = state.log.slice(-1)[0]?.homes.find((h) => h.homeId === home.id)?.income ?? 0;
   const rating = preview.rating !== null ? preview.rating.toFixed(1) : 'New';
 
@@ -122,12 +140,15 @@ export function Reviews({
               </p>
             </Card>
           )}
-          {reviews.map((r, i) => {
+          {reviews.map(({ review: r, index }) => {
             const seg = CONFIG.segments[r.guestSegment];
             const persona = guestById(r.personaId);
+            const replyOptions = canHostReply(CONFIG, r)
+              ? CONFIG.reviews.options.filter((o) => o.cost <= state.pot)
+              : [];
             return (
               <article
-                key={`${r.day}-${i}`}
+                key={`${r.day}-${index}`}
                 className="rounded-xl bg-light-surface-container-lowest p-gutter-lg border border-light-outline-variant/40 flex flex-col gap-gutter-sm"
               >
                 <div className="flex items-center justify-between gap-gutter-sm">
@@ -186,6 +207,39 @@ export function Reviews({
                     </span>
                   )}
                 </div>
+                {r.replied && r.replyText ? (
+                  <div className="flex items-start gap-gutter-sm rounded-lg bg-light-surface-container-low p-gutter-md border border-light-outline-variant/40">
+                    <Icon name="reply" className="text-body-md text-light-primary mt-gutter-xs" />
+                    <div className="min-w-0">
+                      <span className="font-body text-label-sm text-light-primary">
+                        Your reply · +{CONFIG.reviews.replyFameRecovery} fame recovered
+                      </span>
+                      <p className="font-body text-body-sm text-light-on-surface-variant text-pretty mt-gutter-xs">
+                        "{r.replyText}"
+                      </p>
+                    </div>
+                  </div>
+                ) : replyOptions.length > 0 ? (
+                  <div className="flex flex-col gap-gutter-xs rounded-lg bg-light-surface-container-low p-gutter-md border border-light-outline-variant/40">
+                    <span className="font-body text-label-sm text-light-on-surface-variant">
+                      Reply to win back {CONFIG.reviews.replyFameRecovery} fame — one tap:
+                    </span>
+                    <div className="flex flex-wrap gap-gutter-xs">
+                      {replyOptions.map((option) => (
+                        <button
+                          key={option.id}
+                          type="button"
+                          onClick={() => onReply(index, option.id)}
+                          className="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-light-primary text-light-on-primary font-body text-label-sm shadow-sm hover:opacity-90 active:translate-y-0.5 transition-transform duration-state-change"
+                        >
+                          <Icon name="quickreply" className="text-sm" />
+                          {option.label}
+                          {option.cost > 0 ? ` ($${option.cost})` : ''}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
               </article>
             );
           })}

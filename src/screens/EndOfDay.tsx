@@ -182,6 +182,33 @@ export function EndOfDay({
                 Pot ${log.potAfter}
               </span>
             </div>
+            {((homeLog?.crewAssistsGained ?? 0) > 0 ||
+              (homeLog?.noiseStrikes ?? 0) > 0 ||
+              homeLog?.turnoverCrunch ||
+              state.crewAssists > 0) && (
+              <div className="flex flex-wrap gap-gutter-xs">
+                {(homeLog?.crewAssistsGained ?? 0) > 0 && (
+                  <span className="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-secondary-container text-light-on-secondary-container font-body text-label-sm">
+                    <Icon name="volunteer_activism" className="text-sm" />
+                    +{homeLog!.crewAssistsGained} crew assist
+                    {homeLog!.crewAssistsGained === 1 ? '' : 's'} (total {state.crewAssists})
+                  </span>
+                )}
+                {(homeLog?.noiseStrikes ?? 0) > 0 && (
+                  <span className="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container-low border border-warning/50 text-light-primary font-body text-label-sm">
+                    <Icon name="volume_up" className="text-sm" />
+                    {homeLog!.noiseStrikes} neighbour noise{' '}
+                    {homeLog!.noiseStrikes === 1 ? 'strike' : 'strikes'} from red-flag guests
+                  </span>
+                )}
+                {homeLog?.turnoverCrunch && (
+                  <span className="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container-low border border-warning/40 text-light-primary font-body text-label-sm">
+                    <Icon name="schedule" className="text-sm" />
+                    turnover crunch — overlapping times cost extra cleanliness
+                  </span>
+                )}
+              </div>
+            )}
           </section>
 
           <section className="rounded-xl bg-light-surface-container-lowest p-gutter-lg md:p-gutter-xl border border-light-outline-variant/40 shadow-sm flex flex-col gap-gutter-md">

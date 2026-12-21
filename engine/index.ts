@@ -14,6 +14,13 @@ export {
 } from './homes';
 export { eventForDay, generateArrivals, previewArrivals } from './guests';
 export {
+  bookingActive,
+  bookingConflictFor,
+  conflictCandidatesOf,
+  planBookingDay,
+} from './booking';
+export type { DayPlan } from './booking';
+export {
   attemptStay,
   effectiveBudgetFor,
   eventBudgetMultiplier,
@@ -24,13 +31,16 @@ export {
 } from './hosting';
 export {
   amenitiesForDay,
+  canHostReply,
   makeReview,
   noiseForDay,
+  postHostReply,
   priceValueFor,
   ratingOf,
   reviewComment,
   scoreReview,
 } from './reviews';
+export type { BookingScoreAdjust, HostReplyOutcome } from './reviews';
 export {
   actionCost,
   applyActionEffects,

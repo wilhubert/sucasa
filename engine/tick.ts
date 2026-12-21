@@ -4,6 +4,7 @@
 import type { GameConfig } from './config';
 import { CONFIG } from './config';
 import type {
+  ArrivalPreview,
   DayLog,
   DayPreview,
   GameState,
@@ -15,8 +16,9 @@ import type {
   StayResult,
 } from './types';
 import { clampAmenities, clampFame, clampNoise, clampStat, createHome } from './homes';
-import { eventForDay, generateArrivals, previewArrivals } from './guests';
-import { attemptStay, guestBlockers } from './hosting';
+import { eventForDay, generateArrivals } from './guests';
+import { bookingConflictFor, planBookingDay } from './booking';
+import { attemptStay, guestBlockers, priceRatioFor } from './hosting';
 import { ratingOf } from './reviews';
 import { actionCost, applyActionEffects, canPerformAction, suggestedActions } from './actions';
 import {
@@ -56,6 +58,8 @@ export function createGame(
     log: [],
     postcards: [],
     season: { index: 1, day: 0 },
+    crewAssists: 0,
+    flaggedPersonas: [],
   };
 }
 
@@ -69,7 +73,32 @@ export function previewDay(state: GameState, cfg: GameConfig = CONFIG, homeId?: 
   const day = nextDayNumber(state);
   const eventId = eventForDay(cfg, state.seed, day);
   const home = state.homes.find((h) => h.id === homeId) ?? state.homes[0];
-  const arrivals = previewArrivals(cfg, state.seed, day, home);
+
+  // The tactical day plan (red flags, requests, cancellation, referral,
+  // amenity issue) plus the contested slot, if demand exceeds capacity.
+  const plan = planBookingDay(cfg, state.seed, day, home, generateArrivals(cfg, state.seed, day, home));
+  const arrivals: ArrivalPreview[] = plan.arrivals.map((g) => {
+    const blockers = guestBlockers(cfg, home, g.segment, eventId, g.personaId);
+    return {
+      ...g,
+      blockers,
+      fits: blockers.length === 0 && home.rate <= g.effectiveBudget,
+      priceRatio: priceRatioFor(home.rate, g.effectiveBudget),
+      ...(g.personaId && state.flaggedPersonas.includes(g.personaId) ? { crewWarned: true } : {}),
+    };
+  });
+  const conflict = bookingConflictFor(
+    cfg,
+    day,
+    home,
+    arrivals.map((a) => ({
+      id: a.id,
+      effectiveBudget: a.effectiveBudget,
+      fits: a.fits,
+      ...(a.cancelled ? { cancelled: true } : {}),
+    }))
+  );
+
   const fitting = arrivals.filter((a) => a.fits);
   const bestBudget = Math.max(0, ...fitting.map((a) => a.effectiveBudget), ...arrivals.map((a) => a.effectiveBudget));
   const likelySegment = fitting[0]?.segment ?? arrivals[0]?.segment ?? 'couple';
@@ -88,6 +117,10 @@ export function previewDay(state: GameState, cfg: GameConfig = CONFIG, homeId?: 
     rating: ratingOf(cfg, home),
     hospitality: hospitalityInfo(cfg, state.hospitalityXp),
     season: { index: state.season.index, day: day, lengthDays: cfg.season.lengthDays },
+    conflicts: conflict ? [conflict] : [],
+    ...(plan.cancellation ? { cancellation: plan.cancellation } : {}),
+    ...(plan.referral ? { referral: plan.referral } : {}),
+    ...(plan.amenityIssue ? { amenityIssue: plan.amenityIssue } : {}),
   };
 }
 
@@ -131,6 +164,29 @@ export function playDay(
     const mode: 'active' | 'sitter' = decision ? 'active' : 'sitter';
     const group = cfg.groups[home.group];
 
+    // The tactical day plan (red flags, requests, cancellations, referrals,
+    // amenity issues) and the contested slot are derived from the pre-decision
+    // home state, so the player answers exactly the dilemmas the preview
+    // showed. Unchanged stats = unchanged plan = replayable runs.
+    const plan = planBookingDay(cfg, s.seed, day, home, generateArrivals(cfg, s.seed, day, home));
+    const conflict = bookingConflictFor(
+      cfg,
+      day,
+      home,
+      plan.arrivals.map((g) => ({
+        id: g.id,
+        effectiveBudget: g.effectiveBudget,
+        fits: guestBlockers(cfg, home, g.segment, eventId, g.personaId).length === 0 &&
+          home.rate <= g.effectiveBudget,
+        ...(g.cancelled ? { cancelled: true } : {}),
+      }))
+    );
+    const conflictChoice = conflict ? decision?.conflictChoices?.[conflict.id] : undefined;
+    const conflictLoserId =
+      conflict && conflictChoice && conflict.candidateIds.includes(conflictChoice.winnerId)
+        ? conflict.candidateIds.find((id) => id !== conflictChoice.winnerId)
+        : undefined;
+
     if (mode === 'active' && decision) {
       if (decision.rate !== undefined) {
         home.rate = Math.max(0, Math.round(decision.rate));
@@ -153,48 +209,54 @@ export function playDay(
     home.noise = clampNoise(cfg, home.noise);
     home.amenities = clampAmenities(cfg, home.amenities);
 
+    // Amenity breakdown answer: a steep solo rush repair from the pot, a
+    // crewmate supply/repair boost paid with crew assists, or absorb the
+    // review hit on every stay of the day.
+    let amenityPenalty = 0;
+    if (plan.amenityIssue) {
+      const issue = plan.amenityIssue;
+      const response = decision?.amenityIssueResponse;
+      if (response === 'rush' && s.pot >= issue.rushRepairCost) {
+        spendTotal += spend(s, issue.rushRepairCost, day, `Rush repair (${issue.label})`);
+      } else if (response === 'crew' && s.crewAssists >= cfg.amenityIssue.crewFixAssists) {
+        s.crewAssists -= cfg.amenityIssue.crewFixAssists;
+      } else {
+        amenityPenalty = issue.reviewPenalty;
+      }
+    }
+
     // Active members walk every arrival in booking order: turned-away guests
     // never take a slot (someone else may book in their place), but turning
-    // away a guest who would have booked costs word-of-mouth fame. Sitter
-    // homes only sometimes get a guest, auto-hosted at the standing rate.
-    const arrivals = generateArrivals(cfg, s.seed, day, home);
+    // away a guest who would have booked costs word-of-mouth fame — unless
+    // the booking carried red-flag clues, which is free and warns the crew.
+    // Sitter homes only sometimes get a guest, auto-hosted at the standing rate.
+    const arrivals = plan.arrivals;
     const sitterRng = rngFor(s.seed, 'sitter', day, home.id);
     const declined = new Set(decision?.declinedGuestIds ?? []);
     const candidates =
       mode === 'active' && decision?.welcome
-        ? [...arrivals].sort((a, b) => b.effectiveBudget - a.effectiveBudget)
+        ? [...arrivals].filter((g) => !g.cancelled).sort((a, b) => b.effectiveBudget - a.effectiveBudget)
         : mode === 'sitter'
-          ? arrivals.filter(() => chance(sitterRng, cfg.sitter.arrivalChance))
+          ? arrivals.filter((g) => !g.cancelled && chance(sitterRng, cfg.sitter.arrivalChance))
           : [];
 
     const results: StayResult[] = [];
     let income = 0;
     let staysToday = 0;
     let refusedFame = 0;
+    let crewAssistsGained = 0;
+    let noiseStrikes = 0;
+    let requestAccepted = false;
+    let turnoverCrunch = false;
     // Capacity: the group's base plus purchased growth slots (rooms / sites /
     // restoration projects), which are themselves gated by home level.
     const capacity = group.maxStaysPerDay + home.rooms;
 
-    for (const guest of candidates) {
-      if (declined.has(guest.id)) {
-        // Would this guest have stayed? Same gates and price/capacity rules
-        // as a real booking; if so, the refusal costs fame.
-        const blockers = guestBlockers(cfg, home, guest.segment, eventId, guest.personaId);
-        const wouldBook =
-          staysToday < capacity &&
-          (staysToday === 0 || home.rate <= cfg.hosting.bargainRatio * guest.effectiveBudget) &&
-          blockers.length === 0 &&
-          home.rate <= guest.effectiveBudget;
-        if (wouldBook) {
-          home.fame = clampFame(cfg, home.fame + cfg.refusal.famePenalty);
-          refusedFame += cfg.refusal.famePenalty;
-        }
-        continue;
-      }
-      if (staysToday >= capacity) break;
-      if (staysToday >= 1 && home.rate > cfg.hosting.bargainRatio * guest.effectiveBudget) {
-        continue; // second stay of the day only at a bargain price (spec 5.5)
-      }
+    /** Resolve one candidate's stay attempt and apply income, wear and fame. */
+    const hostGuest = (
+      guest: (typeof arrivals)[number],
+      flags: { viaCrew?: boolean; extraFame?: number } = {}
+    ): boolean => {
       const result = attemptStay(cfg, {
         seed: s.seed,
         day,
@@ -202,9 +264,13 @@ export function playDay(
         segment: guest.segment,
         eventId,
         personaId: guest.personaId,
+        redFlag: !!guest.redFlagNote,
+        requestDeclined: decision?.requestChoices?.[guest.id] === 'decline',
+        viaCrew: flags.viaCrew ?? guest.viaCrew,
+        amenityIssuePenalty: amenityPenalty,
       });
       results.push(result);
-      if (result.status !== 'success') continue;
+      if (result.status !== 'success') return false;
 
       staysToday += 1;
       home.totalStays += 1;
@@ -215,16 +281,111 @@ export function playDay(
         hospitalityXpGained += xpForStay(cfg, result.review.score);
       }
 
+      // Fame beyond normal wear: VIP critic verdicts and crew standby thanks.
+      const fameExtra = (result.fameBonus ?? 0) + (flags.extraFame ?? 0);
+      if (fameExtra !== 0) home.fame = clampFame(cfg, home.fame + fameExtra);
+
+      // Red-flag guests who stay: extra mess, and maybe a neighbour noise
+      // strike that makes the home noisier and costs word-of-mouth fame.
+      if (guest.redFlagNote) {
+        home.cleanliness = clampStat(cfg, home.cleanliness + cfg.booking.redFlag.stay.cleanlinessHit);
+        const strikeRng = rngFor(s.seed, 'noise-strike', day, guest.id);
+        if (chance(strikeRng, cfg.booking.redFlag.stay.noiseStrikeChance)) {
+          home.noise = clampNoise(cfg, home.noise + cfg.booking.redFlag.stay.noiseStrikeNoise);
+          home.fame = clampFame(cfg, home.fame + cfg.booking.redFlag.stay.noiseStrikeFame);
+          noiseStrikes += 1;
+        }
+      }
+      if (guest.request && decision?.requestChoices?.[guest.id] !== 'decline') requestAccepted = true;
+
       const wearScale = mode === 'sitter' ? cfg.sitter.wearMultiplier : 1;
       home.cleanliness = clampStat(cfg, home.cleanliness + cfg.hosting.wear.cleanliness * wearScale);
       home.comfort = clampStat(cfg, home.comfort + cfg.hosting.wear.comfort * wearScale);
       home.fame = clampFame(cfg, home.fame + (cfg.hosting.wear.fame + group.fameGainPerStay) * wearScale);
+      return true;
+    };
+
+    // Crew standby: an overbooked crewmate's waitlisted guest fills the slot
+    // the last-minute cancellation left open, before doors open — so the
+    // referral is hosted before the day's walk-in wear can turn them away.
+    if (mode === 'active' && decision?.acceptReferral && plan.referral && staysToday < capacity) {
+      hostGuest(
+        {
+          id: `d${day}-${home.id}-referral`,
+          segment: plan.referral.segment,
+          personaId: plan.referral.personaId,
+          effectiveBudget: plan.referral.effectiveBudget,
+          viaCrew: true,
+        },
+        { viaCrew: true, extraFame: cfg.booking.referral.fameBonus }
+      );
     }
+
+    for (const guest of candidates) {
+      if (declined.has(guest.id)) {
+        // Would this guest have stayed? Same gates and price/capacity rules
+        // as a real booking; if so, the refusal costs fame. Red-flag
+        // turn-aways are free and flag the guest for the crew instead.
+        const blockers = guestBlockers(cfg, home, guest.segment, eventId, guest.personaId);
+        const wouldBook =
+          staysToday < capacity &&
+          (staysToday === 0 || home.rate <= cfg.hosting.bargainRatio * guest.effectiveBudget) &&
+          blockers.length === 0 &&
+          home.rate <= guest.effectiveBudget;
+        if (wouldBook) {
+          const penalty = guest.redFlagNote
+            ? cfg.refusal.redFlagFamePenalty
+            : cfg.refusal.famePenalty;
+          if (penalty !== 0) {
+            home.fame = clampFame(cfg, home.fame + penalty);
+            refusedFame += penalty;
+          }
+          if (guest.redFlagNote && guest.personaId && !s.flaggedPersonas.includes(guest.personaId)) {
+            s.flaggedPersonas.push(guest.personaId);
+          }
+        }
+        continue;
+      }
+      // The contested slot: the runner-up of a booking conflict never takes
+      // it. Passed to the crew, they earn the player a crew assist and a
+      // little fame; declined, the turn-away is free.
+      if (conflictLoserId !== undefined && guest.id === conflictLoserId) {
+        if (conflictChoice?.runnerUpToCrew) {
+          crewAssistsGained += cfg.booking.conflict.passToCrewAssists;
+          home.fame = clampFame(cfg, home.fame + cfg.booking.conflict.passToCrewFame);
+        }
+        continue;
+      }
+      if (staysToday >= capacity) break;
+      if (staysToday >= 1 && home.rate > cfg.hosting.bargainRatio * guest.effectiveBudget) {
+        continue; // second stay of the day only at a bargain price (spec 5.5)
+      }
+      hostGuest(guest);
+    }
+
+    // Turnover crunch: overlapping early check-in / late check-out requests
+    // that were accepted on a multi-stay day cost extra cleanliness.
+    if (staysToday >= 2 && requestAccepted) {
+      home.cleanliness = clampStat(cfg, home.cleanliness + cfg.booking.requests.crunchCleanliness);
+      turnoverCrunch = true;
+    }
+
+    s.crewAssists += crewAssistsGained;
 
     const upkeep = Math.min(s.pot, group.upkeepPerDay);
     if (upkeep > 0) spendTotal += spend(s, upkeep, day, `Upkeep (${group.label})`);
 
-    homeLogs.push({ homeId: home.id, mode, results, income, upkeep, refusedFame });
+    homeLogs.push({
+      homeId: home.id,
+      mode,
+      results,
+      income,
+      upkeep,
+      refusedFame,
+      ...(crewAssistsGained !== 0 ? { crewAssistsGained } : {}),
+      ...(noiseStrikes !== 0 ? { noiseStrikes } : {}),
+      ...(turnoverCrunch ? { turnoverCrunch: true } : {}),
+    });
   }
 
   s.hospitalityXp += hospitalityXpGained;

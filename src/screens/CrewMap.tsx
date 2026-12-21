@@ -5,8 +5,9 @@
 // postcard/home-base column on the right. Friend times tick live.
 
 import { useEffect, useState } from 'react';
-import type { LocationPresetId } from '../../engine/types';
+import type { CrewReferralOffer, LocationPresetId } from '../../engine/types';
 import { Button, Icon, Page } from '../ui/bits';
+import { guestById } from '../data/guests';
 import {
   CREW,
   FEEL_PRESETS,
@@ -40,6 +41,10 @@ export function CrewMap({
   location,
   onSetLocation,
   playerName,
+  crewAssists,
+  referral,
+  acceptReferral,
+  onAcceptReferral,
   onPlace,
   onBack,
 }: {
@@ -49,6 +54,13 @@ export function CrewMap({
   location: LocationPresetId;
   onSetLocation: (loc: LocationPresetId) => void;
   playerName: string;
+  /** Co-op currency from passing guests to the crew (visit mode). */
+  crewAssists?: number;
+  /** An overbooked crewmate's waitlisted guest for the player's open slot. */
+  referral?: CrewReferralOffer;
+  /** Whether the player already accepted the referral. */
+  acceptReferral?: boolean;
+  onAcceptReferral?: () => void;
   onPlace: () => void;
   onBack: () => void;
 }) {
@@ -104,6 +116,16 @@ export function CrewMap({
         </span>
       </header>
 
+      {mode === 'visit' && crewAssists !== undefined && (
+        <div className="inline-flex items-center gap-gutter-sm px-gutter-md py-gutter-xs rounded-full bg-light-secondary-container text-light-on-secondary-container self-start">
+          <Icon name="volunteer_activism" className="text-base" />
+          <span className="font-body text-label-sm">
+            {crewAssists} crew assist{crewAssists === 1 ? '' : 's'} — earned by passing guests to
+            the crew, spent on repairs
+          </span>
+        </div>
+      )}
+
       {/* Desktop: 1.4fr map column against a 1fr control column; the left
           column spans all four rows so the map stretches to full height.
           Mobile: single column in DOM order (heading, map, postcard, base). */}
@@ -120,7 +142,7 @@ export function CrewMap({
         </div>
 
         {/* Left: the connected crew world map + quick crew strip */}
-        <div className="flex flex-col gap-gutter-md md:col-start-1 md:row-start-1 md:row-span-4">
+        <div className="flex flex-col gap-gutter-md md:col-start-1 md:row-start-1 md:row-span-5">
           <div className="relative w-full aspect-[4/3] md:aspect-auto md:flex-1 md:min-h-[460px] rounded-xl overflow-hidden shadow-md border border-light-outline-variant/50 bg-light-surface-container">
             <img
               src={IMAGES.worldMap}
@@ -236,8 +258,46 @@ export function CrewMap({
           </div>
         </div>
 
+        {/* Crew standby: an overbooked crewmate's guest for the open slot */}
+        {mode === 'visit' && referral && (
+          <article
+            className="rounded-xl bg-light-surface-container-lowest border border-light-tertiary/50 p-gutter-lg shadow-sm flex flex-col gap-gutter-sm md:col-start-2 md:row-start-2"
+            aria-label="Crew standby referral"
+          >
+            <div className="flex items-start gap-gutter-md">
+              <div className="w-10 h-10 rounded-full bg-light-secondary-container text-light-tertiary flex items-center justify-center shrink-0">
+                <Icon name="connecting_airports" />
+              </div>
+              <div className="min-w-0">
+                <span className="font-body text-label-sm text-light-tertiary">Crew standby</span>
+                <h2 className="font-body text-title-md text-light-on-surface">
+                  {CREW[0].name} is overbooked
+                </h2>
+                <p className="font-body text-body-sm text-light-on-surface-variant text-pretty mt-gutter-xs">
+                  {(() => {
+                    const persona = guestById(referral.personaId);
+                    return acceptReferral
+                      ? `${persona ? persona.name : 'Their guest'} takes your open slot when doors open — the crew owes you one.`
+                      : `${persona ? persona.name : 'A waitlisted guest'} can fill the slot today's cancellation left open, before doors open.`;
+                  })()}
+                </p>
+              </div>
+            </div>
+            <Button
+              variant={acceptReferral ? 'neutral' : 'primary'}
+              disabled={acceptReferral}
+              onClick={onAcceptReferral}
+            >
+              <Icon name="check_circle" className="text-title-md" />
+              <span className="font-body text-label-lg">
+                {acceptReferral ? 'Referral accepted' : 'Take them in'}
+              </span>
+            </Button>
+          </article>
+        )}
+
         {/* Focused friend postcard (right column) */}
-        <article className="rounded-xl bg-light-surface-container-lowest border border-light-outline-variant/60 p-gutter-lg shadow-sm flex flex-col gap-gutter-md md:col-start-2 md:row-start-2">
+        <article className="rounded-xl bg-light-surface-container-lowest border border-light-outline-variant/60 p-gutter-lg shadow-sm flex flex-col gap-gutter-md md:col-start-2 md:row-start-3">
           {selected.kind === 'crew' ? (
             <>
               <div className="flex items-center gap-gutter-md">
@@ -318,7 +378,7 @@ export function CrewMap({
 
         {/* Home base, neighborhood feel & unlocks (right column) */}
         <article
-          className="rounded-xl bg-light-surface-container-lowest border border-light-outline-variant/60 shadow-sm p-gutter-lg flex flex-col gap-gutter-sm md:col-start-2 md:row-start-3"
+          className="rounded-xl bg-light-surface-container-lowest border border-light-outline-variant/60 shadow-sm p-gutter-lg flex flex-col gap-gutter-sm md:col-start-2 md:row-start-4"
           aria-label="Your local spot"
         >
           <div className="flex items-center justify-between gap-gutter-sm">
@@ -398,7 +458,7 @@ export function CrewMap({
         </article>
 
         {/* Primary CTA (right column bottom) */}
-        <div className="md:col-start-2 md:row-start-4">
+        <div className="md:col-start-2 md:row-start-5">
           {mode === 'onboarding' ? (
             <Button variant="primary" size="lg" className="w-full" onClick={onPlace}>
               <span className="font-body text-label-lg">Place my guesthouse</span>

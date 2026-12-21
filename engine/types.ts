@@ -20,6 +20,9 @@ export type ChallengeResponse = 'full' | 'patch' | 'ignore';
 /** Stat that an upgrade action can be aimed at. */
 export type UpgradeStat = 'cleanliness' | 'comfort' | 'fame';
 
+/** Overlapping-time request attached to an arrival (turnover crunch). */
+export type RequestKind = 'earlyCheckIn' | 'lateCheckOut';
+
 export interface Guest {
   id: string;
   segment: SegmentId;
@@ -29,6 +32,14 @@ export interface Guest {
   effectiveBudget: number;
   /** Why the guest does not fit, when they do not. */
   blockers: string[];
+  /** Red-flag clues from the booking note (extra friends, late arrival, ...). */
+  redFlagNote?: string;
+  /** Overlapping-time request the guest attached to the booking. */
+  request?: RequestKind;
+  /** Arrived via a crewmate's standby referral. */
+  viaCrew?: boolean;
+  /** Cancelled last-minute at day start; frees a slot, never a stay. */
+  cancelled?: boolean;
 }
 
 export interface ReviewBreakdown {
@@ -40,6 +51,12 @@ export interface ReviewBreakdown {
   suspicion: number;
   /** Score penalty for a difficult guest booking off their beaten path. */
   mismatch?: number;
+  /** VIP critic bonus or broken-amenity penalty applied to the score. */
+  critic?: number;
+  /** Score penalty from an unresolved amenity breakdown. */
+  amenityIssue?: number;
+  /** Score penalty for declining the guest's overlapping-time request. */
+  request?: number;
   total: number;
 }
 
@@ -51,6 +68,10 @@ export interface Review {
   score: number;
   comment: string;
   breakdown: ReviewBreakdown;
+  /** Host reply posted under the review (Reviews screen). */
+  replied?: boolean;
+  replyOptionId?: string;
+  replyText?: string;
 }
 
 export interface RatingAdjustment {
@@ -123,6 +144,12 @@ export interface StayResult {
   reason?: string;
   income: number;
   review?: Review;
+  /** Fame the stay earns or costs beyond normal wear (critic bonus, ...). */
+  fameBonus?: number;
+  /** Red-flag clues were attached to this booking. */
+  redFlag?: boolean;
+  /** The guest's overlapping-time request was declined. */
+  requestDeclined?: boolean;
 }
 
 export interface HomeDayLog {
@@ -133,6 +160,12 @@ export interface HomeDayLog {
   upkeep: number;
   /** Fame lost to turned-away guests who would have booked (negative or 0). */
   refusedFame?: number;
+  /** Crew assists gained today (pass-to-crew + crew standby). */
+  crewAssistsGained?: number;
+  /** Neighbour noise strikes from red-flag guests staying. */
+  noiseStrikes?: number;
+  /** Overlapping times were accepted on a multi-stay day (turnover crunch). */
+  turnoverCrunch?: boolean;
 }
 
 export interface DayLog {
@@ -160,12 +193,49 @@ export interface GameState {
   log: DayLog[];
   postcards: Postcard[];
   season: { index: number; day: number };
+  /** Co-op currency: earned by passing guests to the crew, spent on repairs. */
+  crewAssists: number;
+  /** Personas the crew was warned about (turned-away red-flag guests). */
+  flaggedPersonas: string[];
 }
 
 export interface ArrivalPreview extends Guest {
   fits: boolean;
   /** Price ratio (rate / effective budget) that would apply at the current rate. */
   priceRatio: number;
+  /** The crew warned you about this persona after a red-flag turn-away. */
+  crewWarned?: boolean;
+}
+
+/** A last-minute cancellation of a confirmed booking at day start. */
+export interface CancellationNotice {
+  /** The arrival that cancelled; it frees a slot and never stays. */
+  arrivalId: string;
+  personaId?: string;
+}
+
+/** An overbooked crewmate's waitlisted guest offered for the open slot. */
+export interface CrewReferralOffer {
+  /** Persona the crewmate wants to send over. */
+  personaId: string;
+  segment: SegmentId;
+  effectiveBudget: number;
+}
+
+/** One bookable amenity broken for the day (Wi-Fi, heating, ...). */
+export interface AmenityIssue {
+  /** Key into CONFIG.amenityIssue.table ('wifi', 'heating', ...). */
+  id: string;
+  label: string;
+  rushRepairCost: number;
+  reviewPenalty: number;
+}
+
+/** The last open slot contested by two candidates instead of auto-filled. */
+export interface BookingConflict {
+  id: string;
+  /** The two competing candidates, in queue order (highest budget first). */
+  candidateIds: [string, string];
 }
 
 export interface DayPreview {
@@ -178,6 +248,14 @@ export interface DayPreview {
   rating: number | null;
   hospitality: { level: number; xp: number; nextLevelXp: number | null };
   season: { index: number; day: number; lengthDays: number };
+  /** Open booking conflicts for contested slots (tactical layer). */
+  conflicts: BookingConflict[];
+  /** A confirmed booking that cancelled last-minute at day start. */
+  cancellation?: CancellationNotice;
+  /** An overbooked crewmate's waitlisted guest for the freed slot. */
+  referral?: CrewReferralOffer;
+  /** One amenity broken for the day, when the dice rolled one. */
+  amenityIssue?: AmenityIssue;
 }
 
 export interface HomeDecisions {
@@ -191,4 +269,12 @@ export interface HomeDecisions {
   declinedGuestIds?: string[];
   /** Explicit responses to open challenges; unanswered ones resolve by default. */
   challengeResponses: Partial<Record<ChallengeId, ChallengeResponse>>;
+  /** Booking conflict answers: the accepted candidate, and whether the runner-up is passed to a crewmate. */
+  conflictChoices?: Record<string, { winnerId: string; runnerUpToCrew: boolean }>;
+  /** Answers to overlapping-time requests (accept is the default). */
+  requestChoices?: Record<string, 'accept' | 'decline'>;
+  /** Answer to the day's amenity breakdown. */
+  amenityIssueResponse?: 'rush' | 'absorb' | 'crew';
+  /** Accept the crewmate's waitlisted guest into the open slot. */
+  acceptReferral?: boolean;
 }

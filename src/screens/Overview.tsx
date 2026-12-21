@@ -51,6 +51,7 @@ export function Overview({
   onManage,
   onReviews,
   onCrewMap,
+  onDirectory,
 }: {
   state: GameState;
   preview: DayPreview;
@@ -58,6 +59,7 @@ export function Overview({
   onManage: () => void;
   onReviews: () => void;
   onCrewMap: () => void;
+  onDirectory: () => void;
 }) {
   const home = state.homes[0];
   const group = CONFIG.groups[home.group];
@@ -118,6 +120,10 @@ export function Overview({
           <Button variant="neutral" aria-label="Open world map" onClick={onCrewMap} className="!px-gutter-md">
             <Icon name="public" className="text-title-md text-light-tertiary" />
             <span className="hidden md:inline font-body text-label-lg">World map</span>
+          </Button>
+          <Button variant="neutral" aria-label="Open the guest directory" onClick={onDirectory} className="!px-gutter-md">
+            <Icon name="groups" className="text-title-md text-light-tertiary" />
+            <span className="hidden md:inline font-body text-label-lg">Guests</span>
           </Button>
           <Button variant="tertiary" onClick={copyInvite} className="hidden md:inline-flex">
             <Icon name="person_add" className="text-title-md" />

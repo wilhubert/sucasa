@@ -2,17 +2,14 @@
 // generator so runs can be replayed.
 
 import type { GameConfig } from './config';
-import type { ArrivalPreview, EventId, HomeState, SegmentId, StayResult } from './types';
+import type { ArrivalPreview, EventId, Guest, HomeState, SegmentId, StayResult } from './types';
 import { chance, randomInt, rngFor, weightedPick } from './rng';
 import { effectiveBudgetFor, guestBlockers, priceRatioFor } from './hosting';
+import { planBookingDay } from './booking';
 import { pickPersonaId } from './personas';
 
-export interface GeneratedGuest {
-  id: string;
-  segment: SegmentId;
-  personaId?: string;
-  effectiveBudget: number;
-}
+/** A generated arrival: a Guest without the fit blockers (computed per home). */
+export type GeneratedGuest = Omit<Guest, 'blockers'>;
 
 /**
  * Candidate segments for a home on a day. Unrated homes only attract segments
@@ -72,21 +69,24 @@ export function eventForDay(cfg: GameConfig, seed: number, day: number): EventId
   );
 }
 
-/** Preview arrivals with fit information for the UI. */
+/** Preview arrivals with fit information for the UI, including the tactical layer's decorations. */
 export function previewArrivals(
   cfg: GameConfig,
   seed: number,
   day: number,
-  home: HomeState
+  home: HomeState,
+  flaggedPersonas?: string[]
 ): ArrivalPreview[] {
   const eventId = eventForDay(cfg, seed, day);
-  return generateArrivals(cfg, seed, day, home).map((g) => {
+  const plan = planBookingDay(cfg, seed, day, home, generateArrivals(cfg, seed, day, home));
+  return plan.arrivals.map((g) => {
     const blockers = guestBlockers(cfg, home, g.segment, eventId, g.personaId);
     return {
       ...g,
+      blockers,
       fits: blockers.length === 0 && home.rate <= g.effectiveBudget,
       priceRatio: priceRatioFor(home.rate, g.effectiveBudget),
-      blockers,
+      ...(g.personaId && flaggedPersonas?.includes(g.personaId) ? { crewWarned: true } : {}),
     };
   });
 }

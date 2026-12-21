@@ -103,7 +103,9 @@ export function Manage({
   const chosenChallengeCost = openChallenge
     ? challengeOutcome(pending.challengeChoices[openChallenge.id] ?? 'ignore')?.cost ?? 0
     : 0;
-  const selectedSpend = actionSpend + chosenChallengeCost;
+  const amenityIssue = preview.amenityIssue;
+  const issueRushCost = amenityIssue && pending.amenityIssue === 'rush' ? amenityIssue.rushRepairCost : 0;
+  const selectedSpend = actionSpend + chosenChallengeCost + issueRushCost;
   // Pot left after everything currently selected. Anything costing more than
   // this is muted, so expenses can never push the pot below zero.
   const potLeft = state.pot - selectedSpend;
@@ -206,6 +208,66 @@ export function Manage({
               Decor · House rules
             </span>
           </button>
+
+          {amenityIssue ? (
+            <section className="rounded-xl bg-light-surface-container-lowest p-gutter-lg border border-error/40 flex flex-col gap-gutter-md">
+              <div className="flex items-start gap-gutter-md">
+                <div className="w-10 h-10 rounded-full bg-light-secondary-container text-error flex items-center justify-center shrink-0">
+                  <Icon name="handyman" />
+                </div>
+                <div>
+                  <span className="font-body text-label-sm text-error">Amenity breakdown</span>
+                  <h2 className="font-body text-title-md text-light-on-surface">
+                    {amenityIssue.label}
+                  </h2>
+                  <p className="font-body text-body-sm text-light-on-surface-variant text-pretty mt-gutter-xs">
+                    Every review today takes a {Math.abs(amenityIssue.reviewPenalty)} score hit
+                    while it stays broken — critics are especially harsh. Rush the repair solo,
+                    or ask a crewmate for a supply/repair boost.
+                  </p>
+                </div>
+              </div>
+              <div className="grid grid-cols-3 gap-gutter-sm">
+                <Button
+                  variant="primary"
+                  disabled={amenityIssue.rushRepairCost > state.pot - actionSpend}
+                  onClick={() => setPending({ ...pending, amenityIssue: 'rush' })}
+                  className={pending.amenityIssue === 'rush' ? 'opacity-80' : ''}
+                >
+                  <span className="font-body text-label-sm">
+                    Rush repair (${amenityIssue.rushRepairCost})
+                  </span>
+                </Button>
+                <Button
+                  variant="neutral"
+                  disabled={state.crewAssists < CONFIG.amenityIssue.crewFixAssists}
+                  onClick={() => setPending({ ...pending, amenityIssue: 'crew' })}
+                  className={pending.amenityIssue === 'crew' ? 'opacity-80' : ''}
+                >
+                  <span className="font-body text-label-sm">
+                    Ask crew ({CONFIG.amenityIssue.crewFixAssists} assist
+                    {CONFIG.amenityIssue.crewFixAssists === 1 ? '' : 's'})
+                  </span>
+                </Button>
+                <Button
+                  variant="neutral"
+                  onClick={() => setPending({ ...pending, amenityIssue: 'absorb' })}
+                  className={pending.amenityIssue === 'absorb' ? 'opacity-80' : ''}
+                >
+                  <span className="font-body text-label-sm">Take the hit</span>
+                </Button>
+              </div>
+              <p className="font-body text-body-sm text-light-on-surface-variant">
+                {pending.amenityIssue === 'rush'
+                  ? `A crewmate dashes over with parts — $${amenityIssue.rushRepairCost} leaves the shared pot when the day ends.`
+                  : pending.amenityIssue === 'crew'
+                    ? `A crewmate talks a supplier into a rush job — costs ${CONFIG.amenityIssue.crewFixAssists} crew assist${CONFIG.amenityIssue.crewFixAssists === 1 ? '' : 's'} (you have ${state.crewAssists}).`
+                    : pending.amenityIssue === 'absorb'
+                      ? `You let it ride — today's reviews take the ${Math.abs(amenityIssue.reviewPenalty)} score hit.`
+                      : `No answer yet — doing nothing means taking the review hit.`}
+              </p>
+            </section>
+          ) : null}
 
           {openChallenge ? (
             <section className="rounded-xl bg-light-surface-container-lowest p-gutter-lg border border-warning/30 flex flex-col gap-gutter-md">

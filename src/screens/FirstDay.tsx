@@ -20,7 +20,7 @@ export function FirstDay({
   const home = state.homes[0];
   const [rate, setRate] = useState(home.rate);
   const sweet = preview.priceHint.sweet;
-  const checkIn = preview.arrivals.find((a) => a.fits) ?? preview.arrivals[0];
+  const checkIn = preview.arrivals.find((a) => a.fits && !a.cancelled) ?? preview.arrivals[0];
   const checkInPersona = guestById(checkIn?.personaId);
 
   return (

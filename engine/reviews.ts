@@ -1,7 +1,8 @@
 // Review scoring, rating, and review comments (spec 5.6).
 
 import type { GameConfig } from './config';
-import type { EventId, HomeState, Review, ReviewBreakdown, SegmentId } from './types';
+import type { EventId, GameState, HomeState, Review, ReviewBreakdown, SegmentId } from './types';
+import { clampFame } from './homes';
 import { rngFor } from './rng';
 
 /** Price value tiers by price ratio (rate / effective budget). [spec 5.6] */
@@ -30,13 +31,24 @@ export interface PersonaMood {
   penalty: number;
 }
 
+/** Extra tactical score adjustments applied to a review (v0.5 booking layer). */
+export interface BookingScoreAdjust {
+  /** VIP critic bonus or broken-amenity penalty. */
+  critic?: number;
+  /** Unresolved amenity breakdown penalty. */
+  amenityIssue?: number;
+  /** Declined overlapping-time request penalty. */
+  request?: number;
+}
+
 export function scoreReview(
   cfg: GameConfig,
   home: HomeState,
   segment: SegmentId,
   eventId: EventId,
   priceRatio: number,
-  personaMood?: PersonaMood
+  personaMood?: PersonaMood,
+  adjust?: BookingScoreAdjust
 ): { score: number; breakdown: ReviewBreakdown } {
   const seg = cfg.segments[segment];
   const noise = noiseForDay(cfg, home, eventId);
@@ -56,10 +68,13 @@ export function scoreReview(
       ? 0
       : -personaPenalty
     : undefined;
+  const criticAdj = adjust?.critic ?? 0;
+  const amenityAdj = adjust?.amenityIssue ?? 0;
+  const requestAdj = adjust?.request ?? 0;
 
   const raw =
     cfg.review.base + cleanliness + comfort + amenityPart + noisePart + priceValue + suspicion -
-    personaPenalty;
+    personaPenalty + criticAdj + amenityAdj + requestAdj;
   const score = Math.max(cfg.review.clamp.min, Math.min(cfg.review.clamp.max, raw));
 
   return {
@@ -72,6 +87,9 @@ export function scoreReview(
       priceValue,
       suspicion,
       ...(mismatch !== undefined ? { mismatch } : {}),
+      ...(criticAdj !== 0 ? { critic: criticAdj } : {}),
+      ...(amenityAdj !== 0 ? { amenityIssue: amenityAdj } : {}),
+      ...(requestAdj !== 0 ? { request: requestAdj } : {}),
       total: score,
     },
   };
@@ -105,9 +123,10 @@ export function makeReview(
   priceRatio: number,
   day: number,
   personaMood?: PersonaMood,
-  personaId?: string
+  personaId?: string,
+  adjust?: BookingScoreAdjust
 ): Review {
-  const { score, breakdown } = scoreReview(cfg, home, segment, eventId, priceRatio, personaMood);
+  const { score, breakdown } = scoreReview(cfg, home, segment, eventId, priceRatio, personaMood, adjust);
   return {
     day,
     guestSegment: segment,
@@ -126,4 +145,64 @@ export function ratingOf(cfg: GameConfig, home: HomeState): number | null {
   const adjustment = home.ratingAdjustments.reduce((s, a) => s + a.value, 0);
   const raw = mean + adjustment;
   return Math.max(cfg.review.clamp.min, Math.min(cfg.review.clamp.max, raw));
+}
+
+// ---------------------------------------------------------------------------
+// Host replies (v0.5): one-tap replies on sub-par checkout reviews recover a
+// configurable amount of lost fame and mark the review as replied.
+// ---------------------------------------------------------------------------
+
+/** Whether a review is eligible for a host reply (sub-par, not yet replied). */
+export function canHostReply(cfg: GameConfig, review: Review): boolean {
+  return !review.replied && review.score < cfg.reviews.minScore;
+}
+
+export interface HostReplyOutcome {
+  ok: boolean;
+  reason?: string;
+  /** Fame recovered from the review's word-of-mouth damage. */
+  fameRecovered: number;
+  /** Coins paid from the pot (perks); 0 for free replies. */
+  cost: number;
+}
+
+/**
+ * Post a host reply under a checkout review. Pure-in-pure-out like the rest of
+ * the engine: the caller passes a cloned GameState; this mutates the clone's
+ * home (review marks + fame), the pot and the ledger, and returns the outcome.
+ */
+export function postHostReply(
+  cfg: GameConfig,
+  state: GameState,
+  homeId: string,
+  reviewIndex: number,
+  optionId: string
+): HostReplyOutcome {
+  const home = state.homes.find((h) => h.id === homeId);
+  const review = home?.reviews[reviewIndex];
+  if (!home || !review) {
+    return { ok: false, reason: 'review not found', fameRecovered: 0, cost: 0 };
+  }
+  if (!canHostReply(cfg, review)) {
+    return { ok: false, reason: 'not eligible for a reply', fameRecovered: 0, cost: 0 };
+  }
+  const option = cfg.reviews.options.find((o) => o.id === optionId);
+  if (!option) {
+    return { ok: false, reason: 'unknown reply option', fameRecovered: 0, cost: 0 };
+  }
+  const cost = Math.min(state.pot, option.cost);
+  if (option.cost > state.pot) {
+    return { ok: false, reason: 'not enough in the pot', fameRecovered: 0, cost: 0 };
+  }
+
+  state.pot -= cost;
+  if (cost > 0) {
+    state.ledger.push({ day: state.day, label: `Host reply (${option.label})`, amount: -cost });
+  }
+  home.fame = clampFame(cfg, home.fame + cfg.reviews.replyFameRecovery);
+  review.replied = true;
+  review.replyOptionId = option.id;
+  review.replyText = option.text;
+
+  return { ok: true, fameRecovered: cfg.reviews.replyFameRecovery, cost };
 }

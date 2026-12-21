@@ -16,6 +16,8 @@ export interface PersonaEntry {
   id: string;
   /** Engine segment the persona arrives as; keeps budgets and gates coherent. */
   segment: SegmentId;
+  /** Registry archetype id (e.g. 'partyRisk'); drives the booking-layer rules. */
+  archetype?: string;
   /** Booking weight per accommodation id; missing key counts as 0. */
   houses: Record<string, number>;
   /** Decor/amenity tags that make an off-beaten-path booking feel at home. */
@@ -95,6 +97,108 @@ export interface ChallengeConfig {
   affectsAllHomes: boolean; // [placeholder] group-wide vs single-home reward
 }
 
+/**
+ * The tactical booking layer (v0.5): booking conflicts, red-flag screening,
+ * last-minute cancellations, crew standby referrals, turnover requests and
+ * archetype behaviour. All of it rides on the persona registry — with no
+ * registry injected (the simulation and the spec-guard runs) the engine
+ * behaves exactly as before.
+ */
+export interface BookingConfig {
+  /** Booking conflicts: when more candidates fit than there are slots, the last open slot is offered as a choice instead of auto-filled in queue order. */
+  conflict: {
+    /** Fame thanks from the crew when the runner-up is passed to a crewmate. [placeholder] */
+    passToCrewFame: number;
+    /** Crew assists gained per guest passed to a crewmate. [placeholder] */
+    passToCrewAssists: number;
+  };
+  /** Red-flag screening: subtle warning signs in a booking note. [placeholder] */
+  redFlag: {
+    /** Chance an arrival of an archetype carries red-flag clues (0 = never). */
+    chanceByArchetype: Record<string, number>;
+    /** Booking-note clue templates; 1-2 are joined with ' · '. */
+    noteTemplates: string[];
+    /** Applied when a red-flag guest is let stay. */
+    stay: {
+      /** Extra cleanliness wear for the stay. */
+      cleanlinessHit: number;
+      /** Chance the neighbours file a noise strike. */
+      noiseStrikeChance: number;
+      /** Noise the strike adds to the home (worse). */
+      noiseStrikeNoise: number;
+      /** Fame the strike costs (negative). */
+      noiseStrikeFame: number;
+    };
+  };
+  /** Early check-in / late check-out requests and the turnover crunch. [placeholder] */
+  requests: {
+    /** Chance an arrival of an archetype asks for an overlapping time. */
+    chanceByArchetype: Record<string, number>;
+    /** Extra cleanliness wear when overlapping times are accepted on a 2+ stay day. */
+    crunchCleanliness: number;
+    /** Share of the tip lost when the request is declined. */
+    declineTipPenalty: number;
+    /** Review score penalty when the request is declined. */
+    declineRatingPenalty: number;
+  };
+  /** Last-minute cancellations of a confirmed booking at day start. [placeholder] */
+  cancellation: {
+    chance: number;
+  };
+  /** Crew standby: an overbooked crewmate sends a waitlisted guest to the open slot. [placeholder] */
+  referral: {
+    /** Chance a cancellation is followed by a crewmate's offer. */
+    chance: number;
+    /** Registry archetypes the crew prefers to send (wellness guests are ideal standby referrals). */
+    archetypePool: string[];
+    /** Fame thanks for hosting a crewmate's overflow guest. */
+    fameBonus: number;
+  };
+  /** Per-archetype income multipliers (party pays out, event groups fill the pot). [placeholder] */
+  archetypeIncomeMult: Record<string, number>;
+  /** VIP critic archetype: generous when spotless, harsh when an amenity is broken. [placeholder] */
+  critic: {
+    archetype: string;
+    bonus: { fame: number; reviewBonus: number; minCleanliness: number; minAmenities: number };
+    broken: { fame: number; reviewPenalty: number };
+  };
+}
+
+/** One bookable amenity that can break for the day (Wi-Fi, heating, ...). [placeholder] */
+export interface AmenityIssueEntry {
+  label: string;
+  /** Steep solo rush-repair cost paid from the pot. */
+  rushRepairCost: number;
+  /** Review score penalty for every stay while it stays broken. */
+  reviewPenalty: number;
+}
+
+export interface AmenityIssueConfig {
+  /** Chance one amenity is broken for the day. [placeholder] */
+  chance: number;
+  /** Crew assists a crewmate supply/repair boost costs. */
+  crewFixAssists: number;
+  table: Record<string, AmenityIssueEntry>;
+}
+
+/** Host replies on sub-par checkout reviews. [placeholder] */
+export interface HostReplyOption {
+  id: string;
+  label: string;
+  /** Reply text posted under the review. */
+  text: string;
+  /** Coins taken from the pot (0 for free replies). */
+  cost: number;
+}
+
+export interface HostReplyConfig {
+  /** Fame recovered when a reply is posted. */
+  replyFameRecovery: number;
+  /** Only reviews scoring below this offer replies. */
+  minScore: number;
+  options: HostReplyOption[];
+}
+
 export interface GameConfig {
   economy: {
     startingPot: number; // [spec] 1000
@@ -127,6 +231,15 @@ export interface GameConfig {
   segments: Record<SegmentId, SegmentConfig>;
 
   personas?: PersonaRules;
+
+  /** Tactical booking layer; dormant while no persona registry is injected. */
+  booking: BookingConfig;
+
+  /** Mid-stay amenity breakdowns; dormant while no persona registry is injected. */
+  amenityIssue: AmenityIssueConfig;
+
+  /** Host replies on checkout reviews (independent of the persona layer). */
+  reviews: HostReplyConfig;
 
   arrivals: {
     min: number; // [placeholder] "a few guests per day"
@@ -265,6 +378,11 @@ export interface GameConfig {
      * Refusing a guest who could not have booked anyway costs nothing.
      */
     famePenalty: number; // [placeholder]
+    /**
+     * Turning away a guest with red-flag clues is free and flags them to the
+     * crew, so friends get a warning if that guest applies again.
+     */
+    redFlagFamePenalty: number; // [placeholder, v0.5]
   };
 
   heritageUnlock: {
@@ -452,6 +570,87 @@ export const CONFIG: GameConfig = {
     guests: [],
   },
 
+  // [placeholder, v0.5] Tactical booking layer. Dormant without a persona
+  // registry: the simulation and the spec-guard tests run the registry-free
+  // path, which is unchanged from v0.4.
+  booking: {
+    conflict: {
+      passToCrewFame: 2,
+      passToCrewAssists: 1,
+    },
+    redFlag: {
+      chanceByArchetype: { partyRisk: 0.6, nightOwl: 0.2 },
+      noteTemplates: [
+        'Bringing 4 friends along',
+        'Arriving around 11 PM',
+        'Planning a little get-together',
+        'Might bring the party back here',
+      ],
+      stay: {
+        cleanlinessHit: -12,
+        noiseStrikeChance: 0.6,
+        noiseStrikeNoise: 2,
+        noiseStrikeFame: -3,
+      },
+    },
+    requests: {
+      chanceByArchetype: { eventGroup: 0.5, partyRisk: 0.25 },
+      crunchCleanliness: -10,
+      declineTipPenalty: 0.15,
+      declineRatingPenalty: 0.1,
+    },
+    cancellation: {
+      chance: 0.12,
+    },
+    referral: {
+      chance: 0.75,
+      archetypePool: ['wellness'],
+      fameBonus: 2,
+    },
+    archetypeIncomeMult: { partyRisk: 1.25, eventGroup: 1.2 },
+    critic: {
+      archetype: 'vipCritic',
+      bonus: { fame: 5, reviewBonus: 0.5, minCleanliness: 80, minAmenities: 6 },
+      broken: { fame: -5, reviewPenalty: -0.8 },
+    },
+  },
+
+  amenityIssue: {
+    chance: 0.15,
+    crewFixAssists: 1,
+    table: {
+      wifi: { label: 'Wi-Fi is down', rushRepairCost: 90, reviewPenalty: -0.6 },
+      heating: { label: 'Heating is out', rushRepairCost: 110, reviewPenalty: -0.7 },
+      hotWater: { label: 'Hot water is gone', rushRepairCost: 100, reviewPenalty: -0.7 },
+    },
+  },
+
+  // [placeholder, v0.5] Host replies: one-tap options on sub-par reviews.
+  reviews: {
+    replyFameRecovery: 4,
+    minScore: 4.0,
+    options: [
+      {
+        id: 'explainFix',
+        label: 'Explain the fix',
+        text: 'Fixed before the next check-in — thank you for telling us.',
+        cost: 0,
+      },
+      {
+        id: 'smallPerk',
+        label: 'Send a small perk',
+        text: 'A little local treat is on its way to you.',
+        cost: 15,
+      },
+      {
+        id: 'personalNote',
+        label: 'Personal note',
+        text: 'We read this aloud at dinner and did better the very next day.',
+        cost: 0,
+      },
+    ],
+  },
+
   events: {
     sunnyWeekend: {
       label: 'Sunny weekend',
@@ -609,6 +808,7 @@ export const CONFIG: GameConfig = {
   // guests who would actually have booked.
   refusal: {
     famePenalty: -5,
+    redFlagFamePenalty: 0,
   },
 
   heritageUnlock: {

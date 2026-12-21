@@ -21,7 +21,7 @@ use the seeded fallback table; Open-Meteo and OSM integration come later
 ```bash
 npm install
 npm run dev       # responsive prototype at http://localhost:5173
-npm test          # 77 engine unit tests + 7 registry tests + 4 app flow smoke tests
+npm test          # 107 engine unit tests + 8 registry tests + 10 app flow smoke tests
 npm run build     # type-check + production build
 npm run sim       # regenerate the 60-day simulation report data
 ```
@@ -35,11 +35,12 @@ The prototype saves to browser localStorage (game, decor, waves, home-base spot)
 | `engine/` | Pure rules engine: no I/O, no DOM, deterministic and seeded. The future server-side daily tick imports this as-is. |
 | `engine/config.ts` | Every number from spec section 5, tagged `[spec]` or `[placeholder]`. Tuning means editing this file, nothing else. |
 | `engine/personas.ts` | Named-guest persona layer: weighted house picks per archetype, a ~15% off-type booking chance, and the difficult-guest rules (stricter rating gate + review penalty, soothed by matching decor/upgrades). Data-driven via the optional `config.personas` section; inactive when no registry is injected, so the simulation runs the segment-only path. |
+| `engine/booking.ts` | The tactical booking layer (v0.5): booking conflicts for contested slots, red-flag screening with the turn-away fairness rule, last-minute cancellations, crew standby referrals, early check-in / late check-out requests with the turnover crunch, and mid-stay amenity breakdowns. All numbers live in `config.booking` / `config.amenityIssue`; dormant without a persona registry, so the simulation and the spec-guard runs are unchanged. |
 | `engine/*.test.ts` | Unit tests, including guards that the spec numbers stay put. |
 | `sim/` | 60-day simulation: 4 hidden groups × careless/sensible/optimal players, plus a pricing-strategy dominance sweep. |
 | `tailwind.config.js` | The "SuCasa — Ocean & Warm Stone" design system (colors, Boogaloo/Capriola/Sono type, 4px spacing, motion tokens) extracted from the design screens. |
-| `src/` | Responsive React UI (one layout per screen, mobile-first with `md:` desktop variants): Join / Choose guesthouse onboarding, Crew Map (geolocation, live friend times via `Intl.DateTimeFormat`, client-side distance math), Overview, Your Guesthouse (interactive decoration scene), Manage, Reviews, End of day, Welcome back. All screens share the engine's `GameState`; decor, waves and the player's spot persist in localStorage. |
-| `src/data/guests.ts` | The 40-guest persona registry (8 archetypes × 5 guests): avatars from `public/images/personas/`, origin cities, stay lengths, per-guesthouse booking weights, likes and review quotes. Injected into the engine as `GAME_CONFIG`; arrivals, stays and reviews then carry `personaId`s the screens render. |
+| `src/` | Responsive React UI (one layout per screen, mobile-first with `md:` desktop variants): Join / Choose guesthouse onboarding, Crew Map (geolocation, live friend times via `Intl.DateTimeFormat`, client-side distance math, crew standby referrals), Overview, Your Guesthouse (interactive decoration scene, red-flag clue chips, booking conflict decisions), Manage (price, actions, amenity breakdown answers, crew challenge), Reviews (one-tap host replies that recover fame), Guest Directory (all 60 personas), End of day, Welcome back. All screens share the engine's `GameState`; decor, waves and the player's spot persist in localStorage. |
+| `src/data/guests.ts` | The 60-guest persona registry (12 archetypes × 5 guests, incl. Party-Risk, VIP Critic, Wellness and Event Group): avatars from `public/images/personas/`, origin cities, stay lengths, per-guesthouse booking weights, likes and review quotes. Injected into the engine as `GAME_CONFIG`; arrivals, stays and reviews then carry `personaId`s the screens render. |
 | `src/app.smoke.test.tsx` | jsdom smoke test walking the full player flow. |
 | `docs/simulation-report.md` | Simulation findings, the v0.1 → v0.2 tuning rationale, and remaining balance issues. |
 

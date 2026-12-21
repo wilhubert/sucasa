@@ -97,6 +97,14 @@ export interface AttemptStayInput {
   segment: SegmentId;
   eventId: EventId;
   personaId?: string;
+  /** The booking carried red-flag clues (extra friends, late arrival, ...). */
+  redFlag?: boolean;
+  /** The guest's overlapping-time request was declined. */
+  requestDeclined?: boolean;
+  /** The guest was sent over by an overbooked crewmate (crew standby). */
+  viaCrew?: boolean;
+  /** Score penalty from the day's unresolved amenity breakdown (0 = none). */
+  amenityIssuePenalty?: number;
 }
 
 /**
@@ -120,9 +128,40 @@ export function attemptStay(cfg: GameConfig, input: AttemptStayInput): StayResul
   const tipMult = eventBudgetMultiplier(cfg, home.group, eventId);
   let income = Math.round((home.rate + Math.round(home.fame / cfg.hosting.income.fameDivisor)) * tipMult);
 
+  // Tactical layer (v0.5): party guests and event groups pay out more, and
+  // declining an overlapping-time request costs the guest's tip.
+  const persona = personaById(cfg, personaId);
+  const archetype = persona?.archetype ?? '';
+  const incomeMult = cfg.booking.archetypeIncomeMult[archetype];
+  if (incomeMult !== undefined) income = Math.round(income * incomeMult);
+  if (input.requestDeclined) {
+    income = Math.round(income * (1 - cfg.booking.requests.declineTipPenalty));
+  }
+
   const bonus = cfg.hosting.income.highRatingBonus;
   if (rating !== null && rating >= bonus.minRating && ratio >= bonus.minPriceRatio) {
     income += bonus.amount;
+  }
+
+  // VIP critics: generous when spotless and intact, harsh when an amenity
+  // is broken (on top of the regular breakdown penalty).
+  const criticCfg = cfg.booking.critic;
+  let fameBonus = 0;
+  let criticAdj = 0;
+  let amenityAdj = 0;
+  if (archetype === criticCfg.archetype) {
+    if (input.amenityIssuePenalty) {
+      criticAdj = criticCfg.broken.reviewPenalty;
+      fameBonus = criticCfg.broken.fame;
+    } else if (
+      home.cleanliness >= criticCfg.bonus.minCleanliness &&
+      home.amenities >= criticCfg.bonus.minAmenities
+    ) {
+      criticAdj = criticCfg.bonus.reviewBonus;
+      fameBonus = criticCfg.bonus.fame;
+    }
+  } else {
+    amenityAdj = input.amenityIssuePenalty ?? 0;
   }
 
   const { penalty, soothed } = personaFit(cfg, home, personaId);
@@ -135,7 +174,21 @@ export function attemptStay(cfg: GameConfig, input: AttemptStayInput): StayResul
     ratio,
     day,
     { soothed, penalty },
-    personaId
+    personaId,
+    {
+      ...(criticAdj !== 0 ? { critic: criticAdj } : {}),
+      ...(amenityAdj !== 0 ? { amenityIssue: amenityAdj } : {}),
+      ...(input.requestDeclined ? { request: -cfg.booking.requests.declineRatingPenalty } : {}),
+    }
   );
-  return { guestSegment: segment, personaId, status: 'success', income, review };
+  return {
+    guestSegment: segment,
+    personaId,
+    status: 'success',
+    income,
+    review,
+    ...(fameBonus !== 0 ? { fameBonus } : {}),
+    ...(input.redFlag ? { redFlag: true } : {}),
+    ...(input.requestDeclined ? { requestDeclined: true } : {}),
+  };
 }

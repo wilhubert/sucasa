@@ -7,8 +7,10 @@ import { useEffect, useState } from 'react';
 import { CONFIG } from '../../engine/config';
 import type { DayPreview, EventId, GameState } from '../../engine/types';
 import { eventForDay } from '../../engine/guests';
+import { conflictCandidatesOf } from '../../engine/booking';
 import { personaFit } from '../../engine/personas';
-import { GAME_CONFIG, archetypeLabelOf, guestById } from '../data/guests';
+import { GAME_CONFIG, ARCHETYPES, archetypeLabelOf, guestById } from '../data/guests';
+import type { Pending } from './shared';
 import { Button, Card, Icon, Page } from '../ui/bits';
 
 
@@ -175,6 +177,8 @@ export function YourGuesthouse({
   houseImage,
   houseTitle,
   declined,
+  pending,
+  setPending,
   onToggleDecline,
   onBack,
   onManage,
@@ -187,6 +191,9 @@ export function YourGuesthouse({
   houseTitle: string;
   /** Arrival ids the player has turned away for today. */
   declined: Set<string>;
+  /** The day's not-yet-committed tactical choices (conflicts, requests). */
+  pending: Pending;
+  setPending: (p: Pending) => void;
   onToggleDecline: (arrivalId: string) => void;
   onBack: () => void;
   onManage: () => void;
@@ -218,6 +225,7 @@ export function YourGuesthouse({
   const eventDef = CONFIG.events[preview.eventId];
   const forecast = [0, 1, 2].map((offset) => eventForDay(CONFIG, state.seed, preview.day + offset));
   const location = CONFIG.locations[home.location];
+  const conflictPairs = conflictCandidatesOf(preview);
 
   const pickSpot = (id: string) => {
     setActiveSpot(id);
@@ -411,6 +419,17 @@ export function YourGuesthouse({
               Rate: ${home.rate}
             </span>
           </div>
+          {preview.cancellation && (
+            <div className="rounded-xl bg-light-surface-container-low border border-dashed border-light-outline-variant px-gutter-md py-gutter-sm flex items-center gap-gutter-sm">
+              <Icon name="event_busy" className="text-light-on-surface-variant" />
+              <p className="font-body text-body-sm text-light-on-surface-variant">
+                {(() => {
+                  const persona = guestById(preview.cancellation?.personaId);
+                  return `${persona ? persona.name : 'A confirmed guest'} cancelled last-minute — their slot is open for the day.`;
+                })()}
+              </p>
+            </div>
+          )}
           {preview.arrivals.length === 0 ? (
             <Card className="!bg-light-surface-container-low">
               <p className="font-body text-body-sm text-light-on-surface-variant">
@@ -419,21 +438,24 @@ export function YourGuesthouse({
             </Card>
           ) : (
             <div className="grid gap-gutter-sm">
-              {preview.arrivals.slice(0, 2).map((a) => {
+              {preview.arrivals.slice(0, 4).map((a) => {
                 const seg = CONFIG.segments[a.segment];
                 const persona = guestById(a.personaId);
                 const fit = personaFit(GAME_CONFIG, home, a.personaId);
                 const budget = Math.round(a.effectiveBudget);
                 const turnedAway = declined.has(a.id);
+                const requestChoice = pending.requestChoices[a.id] ?? 'accept';
                 return (
                   <article
                     key={a.id}
                     className={`rounded-xl p-gutter-lg shadow-sm flex flex-col gap-gutter-sm ${
-                      turnedAway
+                      a.cancelled
                         ? 'bg-light-surface-container-low opacity-60 border border-dashed border-light-outline-variant'
-                        : a.fits
-                          ? 'bg-light-surface-container-low'
-                          : 'bg-light-surface-container-low opacity-70'
+                        : turnedAway
+                          ? 'bg-light-surface-container-low opacity-60 border border-dashed border-light-outline-variant'
+                          : a.fits
+                            ? 'bg-light-surface-container-low'
+                            : 'bg-light-surface-container-low opacity-70'
                     }`}
                   >
                     <header className="flex items-start justify-between gap-gutter-sm">
@@ -442,7 +464,7 @@ export function YourGuesthouse({
                           <img
                             src={persona.avatar}
                             alt={persona.name}
-                            className={`w-10 h-10 rounded-full object-cover shrink-0 ${turnedAway ? 'grayscale' : ''}`}
+                            className={`w-10 h-10 rounded-full object-cover shrink-0 ${turnedAway || a.cancelled ? 'grayscale' : ''}`}
                           />
                         ) : (
                           <div
@@ -460,23 +482,27 @@ export function YourGuesthouse({
                             {persona ? persona.name : seg.label}
                           </h3>
                           <p className="font-body text-body-sm text-light-on-surface-variant">
-                            {persona
-                              ? `${archetypeLabelOf(persona)} · ${persona.stayNights} night${persona.stayNights === 1 ? '' : 's'} · ${
-                                  turnedAway
-                                    ? a.fits
-                                      ? `turned away — word gets around (${-CONFIG.refusal.famePenalty} fame)`
-                                      : 'turned away — they were not going to book anyway'
-                                    : a.fits
-                                      ? fit.mismatched && fit.soothed
-                                        ? 'off their beaten path, but your decor won them over'
-                                        : 'ready to book your place'
-                                      : a.blockers[0] ?? 'looking elsewhere'
-                                }`
-                              : turnedAway
-                                ? 'Turned away for today'
-                                : a.fits
-                                  ? 'Ready to book your place'
-                                  : a.blockers[0] ?? 'Looking elsewhere'}
+                            {a.cancelled
+                              ? 'cancelled last-minute — the slot stays open'
+                              : persona
+                                ? `${archetypeLabelOf(persona)} · ${persona.stayNights} night${persona.stayNights === 1 ? '' : 's'} · ${
+                                    turnedAway
+                                      ? a.fits
+                                        ? a.redFlagNote
+                                          ? 'turned away — red flags, no fame cost'
+                                          : `turned away — word gets around (${-CONFIG.refusal.famePenalty} fame)`
+                                        : 'turned away — they were not going to book anyway'
+                                      : a.fits
+                                        ? fit.mismatched && fit.soothed
+                                          ? 'off their beaten path, but your decor won them over'
+                                          : 'ready to book your place'
+                                        : a.blockers[0] ?? 'looking elsewhere'
+                                  }`
+                                : turnedAway
+                                  ? 'Turned away for today'
+                                  : a.fits
+                                    ? 'Ready to book your place'
+                                    : a.blockers[0] ?? 'Looking elsewhere'}
                           </p>
                         </div>
                       </div>
@@ -484,34 +510,91 @@ export function YourGuesthouse({
                         ${budget}
                       </span>
                     </header>
+                    {(a.redFlagNote || a.crewWarned || a.request) && !a.cancelled && (
+                      <div className="flex flex-wrap gap-gutter-xs">
+                        {a.redFlagNote && (
+                          <span className="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container-low border border-warning/50 text-light-primary font-body text-label-sm">
+                            <Icon name="flag" className="text-sm" />
+                            {a.redFlagNote}
+                          </span>
+                        )}
+                        {a.crewWarned && (
+                          <span className="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container-low border border-warning/50 text-light-primary font-body text-label-sm">
+                            <Icon name="notifications_active" className="text-sm" />
+                            the crew warned you about them
+                          </span>
+                        )}
+                        {a.request && (
+                          <span className="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-secondary-container text-light-on-secondary-container font-body text-label-sm">
+                            <Icon name="schedule" className="text-sm" />
+                            {a.request === 'earlyCheckIn' ? 'asks for early check-in' : 'asks for late check-out'}
+                          </span>
+                        )}
+                      </div>
+                    )}
+                    {a.request && a.fits && !a.cancelled && !turnedAway && (
+                      <div className="flex flex-wrap items-center justify-between gap-gutter-sm rounded-lg bg-light-surface-container-lowest px-gutter-md py-gutter-sm border border-light-outline-variant/40">
+                        <p className="font-body text-body-sm text-light-on-surface-variant">
+                          Overlapping times cost extra prep if you host several stays —
+                          declining keeps the house fresh for a smaller tip.
+                        </p>
+                        <div className="flex gap-gutter-xs">
+                          <Button
+                            variant={requestChoice === 'accept' ? 'secondary' : 'neutral'}
+                            size="sm"
+                            onClick={() =>
+                              setPending({
+                                ...pending,
+                                requestChoices: { ...pending.requestChoices, [a.id]: 'accept' },
+                              })
+                            }
+                          >
+                            <span className="font-body text-label-sm">Accept time</span>
+                          </Button>
+                          <Button
+                            variant={requestChoice === 'decline' ? 'secondary' : 'neutral'}
+                            size="sm"
+                            onClick={() =>
+                              setPending({
+                                ...pending,
+                                requestChoices: { ...pending.requestChoices, [a.id]: 'decline' },
+                              })
+                            }
+                          >
+                            <span className="font-body text-label-sm">Decline</span>
+                          </Button>
+                        </div>
+                      </div>
+                    )}
                     <div className="flex items-center justify-between gap-gutter-sm">
-                      {a.fits && !turnedAway && (
+                      {a.fits && !turnedAway && !a.cancelled && (
                         <p className="font-body text-body-sm text-light-on-surface-variant text-pretty flex-1">
                           {home.rate <= a.effectiveBudget * 0.8
                             ? `Your $${home.rate} rate is a great bargain for them—room for another guest today.`
                             : `Your $${home.rate} rate fits their $${budget} budget.`}
                         </p>
                       )}
-                      {turnedAway ? (
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          className="ml-auto"
-                          onClick={() => onToggleDecline(a.id)}
-                        >
-                          <span className="font-body text-label-sm">Welcome them back</span>
-                        </Button>
-                      ) : (
-                        <Button
-                          variant="neutral"
-                          size="sm"
-                          className="ml-auto shrink-0"
-                          onClick={() => onToggleDecline(a.id)}
-                        >
-                          <Icon name="door_front" className="text-body-md" />
-                          <span className="font-body text-label-sm">Turn away</span>
-                        </Button>
-                      )}
+                      {!a.cancelled &&
+                        (turnedAway ? (
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            className="ml-auto"
+                            onClick={() => onToggleDecline(a.id)}
+                          >
+                            <span className="font-body text-label-sm">Welcome them back</span>
+                          </Button>
+                        ) : (
+                          <Button
+                            variant="neutral"
+                            size="sm"
+                            className="ml-auto shrink-0"
+                            onClick={() => onToggleDecline(a.id)}
+                          >
+                            <Icon name="door_front" className="text-body-md" />
+                            <span className="font-body text-label-sm">Turn away</span>
+                          </Button>
+                        ))}
                     </div>
                   </article>
                 );
@@ -519,6 +602,166 @@ export function YourGuesthouse({
             </div>
           )}
         </section>
+
+        {/* Booking conflict: one open slot, two candidates */}
+        {conflictPairs.map(({ conflict, candidates }) => {
+          const choice = pending.conflictChoices[conflict.id];
+          return (
+            <section
+              key={conflict.id}
+              aria-label="Booking conflict"
+              className="rounded-xl bg-light-surface-container-lowest p-gutter-lg shadow-sm border border-warning/40 flex flex-col gap-gutter-sm"
+            >
+              <div className="flex items-start gap-gutter-md">
+                <div className="w-10 h-10 rounded-full bg-light-secondary-container text-warning flex items-center justify-center shrink-0">
+                  <Icon name="call_split" />
+                </div>
+                <div>
+                  <span className="font-body text-label-sm text-warning">Booking conflict</span>
+                  <h2 className="font-headline text-headline-md text-light-on-surface">
+                    One open slot, two candidates
+                  </h2>
+                  <p className="font-body text-body-sm text-light-on-surface-variant text-pretty mt-gutter-xs">
+                    More guests want in than you have slots. Accepting one turns the other
+                    away for free; passing to the crew sends the runner-up to a crewmate
+                    with an open slot for{' '}
+                    +{CONFIG.booking.conflict.passToCrewAssists} crew assist
+                    {CONFIG.booking.conflict.passToCrewAssists === 1 ? '' : 's'}.
+                  </p>
+                </div>
+              </div>
+              <div className="grid gap-gutter-sm md:grid-cols-2">
+                {candidates.map((cand) => {
+                  const persona = guestById(cand.personaId);
+                  const isSelected = choice?.winnerId === cand.id;
+                  return (
+                    <article
+                      key={cand.id}
+                      className={`rounded-xl p-gutter-md border flex flex-col gap-gutter-sm ${
+                        isSelected
+                          ? 'bg-light-secondary-container/40 border-light-primary/50'
+                          : 'bg-light-surface-container-low border-light-outline-variant/40'
+                      }`}
+                    >
+                      <div className="flex items-center gap-gutter-sm">
+                        {persona ? (
+                          <img
+                            src={persona.avatar}
+                            alt={persona.name}
+                            className="w-10 h-10 rounded-full object-cover shrink-0"
+                          />
+                        ) : (
+                          <div className="w-10 h-10 rounded-full bg-light-surface-container-high flex items-center justify-center shrink-0">
+                            <Icon name="person" className="text-light-on-surface-variant text-xl" />
+                          </div>
+                        )}
+                        <div className="min-w-0">
+                          <h3 className="font-body text-title-md text-light-on-surface truncate">
+                            {persona ? persona.name : CONFIG.segments[cand.segment].label}
+                          </h3>
+                          <span className="font-body text-label-sm text-light-on-surface-variant">
+                            {persona ? archetypeLabelOf(persona) : CONFIG.segments[cand.segment].label} ·
+                            pays about ${Math.round(cand.effectiveBudget)}
+                          </span>
+                        </div>
+                      </div>
+                      <ul className="flex flex-col gap-gutter-xs font-body text-body-sm text-light-on-surface-variant">
+                        {cand.redFlagNote && (
+                          <li className="inline-flex items-center gap-gutter-xs text-light-primary">
+                            <Icon name="flag" className="text-sm" />
+                            {cand.redFlagNote} — cleanliness &amp; noise risk
+                          </li>
+                        )}
+                        {cand.request && (
+                          <li className="inline-flex items-center gap-gutter-xs">
+                            <Icon name="schedule" className="text-sm" />
+                            {cand.request === 'earlyCheckIn' ? 'early check-in request' : 'late check-out request'}
+                          </li>
+                        )}
+                        {persona && ARCHETYPES[persona.archetype].segment === 'businessTraveler' && !cand.redFlagNote && (
+                          <li className="inline-flex items-center gap-gutter-xs">
+                            <Icon name="star" className="text-sm" />
+                            proven spender — steady rating
+                          </li>
+                        )}
+                      </ul>
+                      <div className="grid grid-cols-2 gap-gutter-xs mt-auto">
+                        <Button
+                          variant={isSelected && !choice?.runnerUpToCrew ? 'primary' : 'neutral'}
+                          size="sm"
+                          onClick={() =>
+                            setPending({
+                              ...pending,
+                              conflictChoices: {
+                                ...pending.conflictChoices,
+                                [conflict.id]: { winnerId: cand.id, runnerUpToCrew: false },
+                              },
+                            })
+                          }
+                        >
+                          <span className="font-body text-label-sm">
+                            {isSelected && !choice?.runnerUpToCrew ? 'Accepted' : 'Accept'}
+                          </span>
+                        </Button>
+                        <Button
+                          variant={isSelected && choice?.runnerUpToCrew ? 'primary' : 'neutral'}
+                          size="sm"
+                          onClick={() =>
+                            setPending({
+                              ...pending,
+                              conflictChoices: {
+                                ...pending.conflictChoices,
+                                [conflict.id]: { winnerId: cand.id, runnerUpToCrew: true },
+                              },
+                            })
+                          }
+                        >
+                          <Icon name="diversity_3" className="text-body-md" />
+                          <span className="font-body text-label-sm">
+                            {isSelected && choice?.runnerUpToCrew ? 'To crew' : 'Pass to crew'}
+                          </span>
+                        </Button>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+              {choice && (
+                <p className="font-body text-body-sm text-light-on-surface-variant">
+                  {(() => {
+                    const winner = candidates.find((c) => c.id === choice.winnerId);
+                    const loser = candidates.find((c) => c.id !== choice.winnerId);
+                    const winnerName = guestById(winner?.personaId)?.name ?? 'the first guest';
+                    const loserName = guestById(loser?.personaId)?.name ?? 'the runner-up';
+                    return choice.runnerUpToCrew
+                      ? `${winnerName} takes the slot; ${loserName} heads to a crewmate with an open slot — you bank +${CONFIG.booking.conflict.passToCrewAssists} crew assist.`
+                      : `${winnerName} takes the slot; ${loserName} is turned away at no fame cost.`;
+                  })()}
+                </p>
+              )}
+            </section>
+          );
+        })}
+
+        {/* Crew standby note (the answer itself lives on the Crew Map) */}
+        {preview.referral && (
+          <section className="rounded-xl bg-light-surface-container-lowest p-gutter-lg shadow-sm border border-light-tertiary/50 flex items-start gap-gutter-md">
+            <div className="w-10 h-10 rounded-full bg-light-secondary-container text-light-tertiary flex items-center justify-center shrink-0">
+              <Icon name="connecting_airports" />
+            </div>
+            <div>
+              <h2 className="font-body text-title-md text-light-on-surface">Crew standby</h2>
+              <p className="font-body text-body-sm text-light-on-surface-variant text-pretty mt-gutter-xs">
+                {(() => {
+                  const persona = guestById(preview.referral.personaId);
+                  return pending.acceptReferral
+                    ? `${persona ? persona.name : 'Their guest'} takes the open slot when doors open — the crew owes you one.`
+                    : `An overbooked crewmate wants to send ${persona ? persona.name : 'a waitlisted guest'} to your open slot. Answer on the world map before doors open.`;
+                })()}
+              </p>
+            </div>
+          </section>
+        )}
 
         {/* Primary actions */}
         <section aria-label="Daily actions" className="grid grid-cols-[1.4fr_1fr] gap-gutter-sm">
@@ -542,8 +785,9 @@ export function YourGuesthouse({
         {declined.size > 0 && (
           <p className="font-body text-body-sm text-light-on-surface-variant">
             {declined.size} {declined.size === 1 ? 'guest will be' : 'guests will be'} turned away
-            when the day ends — each one who would have booked costs{' '}
-            {-CONFIG.refusal.famePenalty} fame (Promote wins it back).
+            when the day ends — each fair one who would have booked costs{' '}
+            {-CONFIG.refusal.famePenalty} fame (red-flag guests are free, and the crew gets
+            warned). Promote wins fame back.
           </p>
         )}
 
