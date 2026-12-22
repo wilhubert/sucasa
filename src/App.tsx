@@ -24,6 +24,7 @@ import { Reviews } from './screens/Reviews';
 import { CoHostMap } from './screens/CoHostMap';
 import { EndOfDay } from './screens/EndOfDay';
 import { WelcomeBack } from './screens/WelcomeBack';
+import { CoreBottomNav, CoreNavPills, type CoreNavItem } from './screens/CoreNav';
 
 type View =
   | 'join'
@@ -41,6 +42,23 @@ type View =
 const NAME_KEY = 'sucasa-player-name-v1';
 const SPOT_KEY = 'sucasa-spot-v1';
 const GIFT_KEY = 'sucasa-gift-day-v1';
+const STARTER_KEY = 'sucasa-starter-v1';
+
+/** The starter property the player picked (design card name + image). */
+export interface StarterChoice {
+  title: string;
+  img: string;
+}
+
+function loadStarter(): StarterChoice | null {
+  try {
+    const raw = localStorage.getItem(STARTER_KEY);
+    if (raw) return JSON.parse(raw) as StarterChoice;
+  } catch {
+    // fall through to the engine accommodation label
+  }
+  return null;
+}
 
 const ACCOMMODATION_IMAGE: Record<string, string> = {
   houseboat: IMAGES.houseboat,
@@ -73,12 +91,14 @@ function loadSpot(): YourSpot {
   return DEFAULT_SPOT;
 }
 
-function houseImageOf(state: GameState): string {
+function houseImageOf(state: GameState, starter: StarterChoice | null): string {
+  if (starter?.img) return starter.img;
   const home = state.homes[0];
   return ACCOMMODATION_IMAGE[home.accommodation] ?? IMAGES.treehut;
 }
 
-function houseTitleOf(state: GameState): string {
+function houseTitleOf(state: GameState, starter: StarterChoice | null): string {
+  if (starter?.title) return starter.title;
   const home = state.homes[0];
   return (
     CONFIG.groups[home.group].accommodations.find((a) => a.id === home.accommodation)?.label ??
@@ -91,6 +111,7 @@ export default function App() {
   const [view, setView] = useState<View>(() => (loadGame() ? 'welcomeback' : 'join'));
   const [playerName, setPlayerName] = useState(() => loadName() || 'Sam');
   const [spot, setSpot] = useState<YourSpot>(() => loadSpot());
+  const [starter, setStarter] = useState<StarterChoice | null>(() => loadStarter());
   const [endOfDayLog, setEndOfDayLog] = useState<DayLog | null>(null);
 
   useEffect(() => {
@@ -169,16 +190,18 @@ export default function App() {
       <>
         {view === 'choose' ? (
           <ChooseGuesthouse
-            cityLabel={spot.label}
             onBack={() => setView('join')}
             onChoose={(choice: GuesthouseChoice) => {
               const fresh = newGame({
-                groupName: 'Porchlight Collective',
+                groupName: 'BAMs Hotels',
                 group: choice.group,
                 accommodation: choice.accommodation,
                 location: choice.location,
                 seed: Math.floor(Math.random() * 1_000_000),
               });
+              const picked = { title: choice.title, img: choice.img };
+              localStorage.setItem(STARTER_KEY, JSON.stringify(picked));
+              setStarter(picked);
               setState(fresh);
               setView('cohostmap-onboard');
             }}
@@ -219,6 +242,9 @@ export default function App() {
       <FirstDay
         state={state}
         preview={preview}
+        playerName={playerName}
+        houseTitle={houseTitleOf(state, starter)}
+        houseImage={houseImageOf(state, starter)}
         onDone={(rate) => {
           const s = structuredClone(state);
           s.homes[0].rate = rate;
@@ -230,14 +256,26 @@ export default function App() {
     );
   }
 
+  // Core loop navigation (design: overview/manage/reviews/welcome_back exports).
+  const coreNavActions = {
+    onHome: () => setView('house'),
+    onManage: () => setView('manage'),
+    onCoHosts: () => setView('cohostmap'),
+    onReviews: () => setView('reviews'),
+  };
+  const coreNavPills = (current: CoreNavItem) => (
+    <CoreNavPills current={current} actions={coreNavActions} />
+  );
+
   if (view === 'welcomeback') {
     const giftDay = Number(localStorage.getItem(GIFT_KEY) ?? '-1');
     return (
       <WelcomeBack
         state={state}
         playerName={playerName}
-        houseTitle={houseTitleOf(state)}
-        houseImage={houseImageOf(state)}
+        houseTitle={houseTitleOf(state, starter)}
+        houseImage={houseImageOf(state, starter)}
+        nav={coreNavPills('home')}
         onCollect={() => {
           if (giftDay >= state.day) return;
           const s = structuredClone(state);
@@ -251,8 +289,8 @@ export default function App() {
   }
 
   const home = state.homes[0];
-  const houseTitle = houseTitleOf(state);
-  const houseImage = houseImageOf(state);
+  const houseTitle = houseTitleOf(state, starter);
+  const houseImage = houseImageOf(state, starter);
   const locationLabel = CONFIG.locations[home.location].label;
 
   const endDay = () => {
@@ -314,6 +352,8 @@ export default function App() {
     if (confirm('Start over? Your current guesthouse will be deleted.')) {
       clearGame();
       localStorage.removeItem(GIFT_KEY);
+      localStorage.removeItem(STARTER_KEY);
+      setStarter(null);
       setState(null);
       setEndOfDayLog(null);
       setView('join');
@@ -326,6 +366,8 @@ export default function App() {
         <Overview
           state={state}
           preview={preview}
+          houseTitle={houseTitle}
+          houseImage={houseImage}
           onOpenHouse={() => setView('house')}
           onManage={() => setView('manage')}
           onReviews={() => setView('reviews')}
@@ -364,6 +406,7 @@ export default function App() {
           pending={pending}
           setPending={setPending}
           houseTitle={houseTitle}
+          nav={coreNavPills('manage')}
           onBack={() => setView('house')}
           onFinishDay={endDay}
         />
@@ -374,6 +417,7 @@ export default function App() {
           state={state}
           preview={preview}
           houseTitle={houseTitle}
+          nav={coreNavPills('reviews')}
           onBack={() => setView('house')}
           onManage={() => setView('manage')}
           onReply={postReply}
@@ -403,9 +447,18 @@ export default function App() {
           log={endOfDayLog}
           preview={preview}
           playerName={playerName}
+          houseTitle={houseTitle}
           locationLabel={locationLabel}
           onSendPostcard={sendPostcard}
           onClose={() => setView('overview')}
+        />
+      )}
+
+      {/* Mobile bottom nav for the core-loop screens that use it */}
+      {(view === 'manage' || view === 'reviews') && (
+        <CoreBottomNav
+          current={view === 'manage' ? 'manage' : 'reviews'}
+          actions={coreNavActions}
         />
       )}
 

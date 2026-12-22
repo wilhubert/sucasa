@@ -5,10 +5,10 @@
 import { useState } from 'react';
 import { CONFIG } from '../../engine/config';
 import type { DayLog, DayPreview, GameState, StayResult } from '../../engine/types';
-import { Button, Icon, Page, Stars } from '../ui/bits';
-import { archetypeLabelOf, guestById } from '../data/guests';
+import { guestById } from '../data/guests';
+import { Button, Icon, Page } from '../ui/bits';
 
-/** One engine blocker string, translated into something a player can act on. */
+/** Turns an engine blocker string into a human explanation. */
 function explainBlocker(blocker: string): string {
   let m = blocker.match(/^rating below ([\d.]+)$/);
   if (m) return `they only book homes rated ${m[1]} or higher`;
@@ -30,7 +30,6 @@ function explainBlocker(blocker: string): string {
   }
 }
 
-/** Why a guest who arrived today never stayed, in player words. */
 function explainNoStay(result: StayResult, rate: number): string {
   if (result.status === 'skipped') {
     return `Your $${rate} nightly rate was above their budget that day.`;
@@ -46,6 +45,7 @@ export function EndOfDay({
   preview,
   playerName,
   locationLabel,
+  houseTitle: starterTitle,
   onSendPostcard,
   onClose,
 }: {
@@ -54,6 +54,8 @@ export function EndOfDay({
   preview: DayPreview;
   playerName: string;
   locationLabel: string;
+  /** Chosen starter property's display name (falls back to the engine label). */
+  houseTitle?: string;
   onSendPostcard: (text: string) => void;
   onClose: () => void;
 }) {
@@ -63,23 +65,30 @@ export function EndOfDay({
   const [sent, setSent] = useState(false);
 
   const guests = homeLog?.results.filter((r) => r.status === 'success').length ?? 0;
+  const noStays = homeLog?.results.filter((r) => r.status !== 'success') ?? [];
   const tomorrowEvent = CONFIG.events[preview.eventId];
-  // The day's best-reviewed guest, for the highlight quote.
-  const successes = (homeLog?.results ?? []).filter(
-    (r) => r.status === 'success' && r.review !== undefined
-  );
-  const topStay = successes.reduce<StayResult | undefined>(
-    (best, r) => (!best || (r.review?.score ?? 0) > (best.review?.score ?? 0) ? r : best),
-    undefined
-  );
-  const topPersona = guestById(topStay?.personaId);
-  const noStays = (homeLog?.results ?? []).filter((r) => r.status !== 'success');
+  const houseTitle =
+    starterTitle ??
+    CONFIG.groups[home.group].accommodations.find((a) => a.id === home.accommodation)?.label ??
+    home.accommodation;
+  // "New → 4.0": the home's first-ever rating, earned with today's reviews.
+  const ratingLabel =
+    preview.rating === null
+      ? 'New'
+      : home.reviews.every((r) => r.day >= log.day)
+        ? `New → ${preview.rating.toFixed(1)}`
+        : preview.rating.toFixed(1);
 
   return (
     <Page maxW="md:max-w-5xl">
       <header className="flex items-center justify-between">
         <div>
-          <span className="font-body text-label-sm text-light-primary">Day {log.day} · SuCasa</span>
+          <span className="font-body text-label-sm text-light-primary">
+            <span className="md:hidden">{houseTitle} · SuCasa</span>
+            <span className="hidden md:inline">
+              {houseTitle} · {locationLabel} · SuCasa
+            </span>
+          </span>
           <h1 className="font-headline text-headline-lg-mobile md:text-headline-lg text-light-on-surface">
             Good night, {playerName}
           </h1>
@@ -100,88 +109,29 @@ export function EndOfDay({
                   {guests}
                 </div>
                 <div className="font-body text-label-sm text-light-on-surface-variant">
-                  Guests hosted
+                  <span className="md:hidden">Guests</span>
+                  <span className="hidden md:inline">Guests hosted</span>
                 </div>
               </div>
               <div className="rounded-lg bg-light-surface-container-low p-gutter-sm md:p-gutter-md text-center">
                 <div className="font-mono text-mono-md text-success tabular-nums">
-                  +${homeLog?.income ?? 0}
+                  +{homeLog?.income ?? 0}
                 </div>
                 <div className="font-body text-label-sm text-light-on-surface-variant">
-                  Earned
+                  <span className="md:hidden">Coins</span>
+                  <span className="hidden md:inline">Coins earned</span>
                 </div>
               </div>
               <div className="rounded-lg bg-light-surface-container-low p-gutter-sm md:p-gutter-md text-center">
                 <div className="font-mono text-mono-md text-light-primary tabular-nums">
-                  {preview.rating !== null ? preview.rating.toFixed(1) : 'New'}
+                  {ratingLabel}
                 </div>
                 <div className="font-body text-label-sm text-light-on-surface-variant">
                   Rating
                 </div>
               </div>
             </div>
-            {topStay && topStay.review && topPersona && (
-              <div className="flex items-center gap-gutter-md rounded-lg bg-light-surface-container-low p-gutter-md">
-                <img
-                  src={topPersona.avatar}
-                  alt={topPersona.name}
-                  className="w-12 h-12 rounded-full object-cover shrink-0"
-                />
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-baseline gap-gutter-xs">
-                    <span className="font-body text-label-sm text-light-on-surface-variant">
-                      Today's highlight · {topPersona.name}
-                    </span>
-                    <span className="px-gutter-sm py-gutter-xs rounded-full bg-light-secondary-container text-light-on-secondary-container font-body text-label-sm">
-                      {archetypeLabelOf(topPersona)}
-                    </span>
-                  </div>
-                  <p className="font-body text-body-sm md:text-body-md text-light-on-surface-variant text-pretty mt-gutter-xs">
-                    "{topStay.review.score >= 4
-                      ? topPersona.reviewTemplates.positive
-                      : topPersona.reviewTemplates.negative}"
-                  </p>
-                  <Stars value={topStay.review.score} />
-                </div>
-              </div>
-            )}
-            {noStays.length > 0 && (
-              <div className="flex flex-col gap-gutter-sm">
-                <h3 className="font-body text-label-lg text-light-on-surface-variant">
-                  Guests who didn't stay, and why
-                </h3>
-                {noStays.map((r, i) => {
-                  const persona = guestById(r.personaId);
-                  return (
-                    <div
-                      key={i}
-                      className="flex items-start gap-gutter-sm rounded-lg bg-light-surface-container-low p-gutter-md"
-                    >
-                      <Icon name="door_front" className="text-body-md text-light-on-surface-variant mt-gutter-xs" />
-                      <div className="min-w-0">
-                        <span className="font-body text-label-sm text-light-on-surface">
-                          {persona ? persona.name : CONFIG.segments[r.guestSegment].label}
-                        </span>
-                        <p className="font-body text-body-sm text-light-on-surface-variant text-pretty">
-                          {explainNoStay(r, home.rate)}
-                        </p>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-            <div className="flex items-center justify-between px-gutter-xs">
-              <span className="font-mono text-mono-sm text-light-on-surface tabular-nums">
-                Spent ${log.spend - (homeLog?.upkeep ?? 0)} · upkeep ${homeLog?.upkeep ?? 0}
-                {(homeLog?.refusedFame ?? 0) < 0
-                  ? ` · ${-homeLog!.refusedFame!} fame lost to refusals`
-                  : ''}
-              </span>
-              <span className="font-mono text-mono-sm text-light-on-surface tabular-nums">
-                Pot ${log.potAfter}
-              </span>
-            </div>
+            {/* Log-driven day flags (not in the design export; engine wiring). */}
             {((homeLog?.coHostAssistsGained ?? 0) > 0 ||
               (homeLog?.noiseStrikes ?? 0) > 0 ||
               homeLog?.turnoverCrunch ||
@@ -209,11 +159,42 @@ export function EndOfDay({
                 )}
               </div>
             )}
+            {/* Guests who left without booking, and why (engine wiring). */}
+            {noStays.length > 0 && (
+              <div className="flex flex-col gap-gutter-sm border-t border-light-outline-variant/40 pt-gutter-md">
+                <h3 className="font-body text-label-lg text-light-on-surface-variant">
+                  Guests who didn't stay, and why
+                </h3>
+                {noStays.map((r, i) => {
+                  const persona = guestById(r.personaId);
+                  return (
+                    <div
+                      key={i}
+                      className="flex items-start gap-gutter-sm rounded-lg bg-light-surface-container-low p-gutter-md"
+                    >
+                      <Icon
+                        name="door_front"
+                        className="text-body-md text-light-on-surface-variant mt-gutter-xs"
+                      />
+                      <div className="min-w-0">
+                        <span className="font-body text-label-sm text-light-on-surface">
+                          {persona ? persona.name : CONFIG.segments[r.guestSegment].label}
+                        </span>
+                        <p className="font-body text-body-sm text-light-on-surface-variant text-pretty">
+                          {explainNoStay(r, home.rate)}
+                        </p>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </section>
 
-          <section className="rounded-xl bg-light-surface-container-lowest p-gutter-lg md:p-gutter-xl border border-light-outline-variant/40 shadow-sm flex flex-col gap-gutter-md">
+          {/* Optional postcard */}
+          <section className="rounded-xl bg-light-surface-container-lowest p-gutter-lg md:p-gutter-xl border border-light-outline-variant/40 flex flex-col gap-gutter-sm md:gap-gutter-md md:shadow-sm">
             <div className="flex items-center justify-between">
-              <h2 className="font-headline text-headline-md text-light-on-surface">
+              <h2 className="font-body text-title-md md:font-headline md:text-headline-md text-light-on-surface">
                 Send a postcard to your co-hosts?
               </h2>
               <span className="font-body text-label-sm text-light-on-surface-variant">
@@ -224,47 +205,39 @@ export function EndOfDay({
               rows={3}
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              placeholder="A line about today's guest, the weather, or a tip..."
+              placeholder="Hope the Lisbon pipe holds steady tonight!"
               className="w-full rounded-lg border border-light-outline-variant bg-light-surface-container-low px-gutter-md py-gutter-sm font-body text-body-sm md:text-body-md text-light-on-surface placeholder:text-light-on-surface-variant focus:border-light-primary focus:ring-light-primary"
             />
             <div className="flex items-center justify-between gap-gutter-sm">
-              {sent ? (
+              {sent && (
                 <span className="font-body text-body-sm text-success">
                   Postcard tucked in your co-hosts' mailbox.
                 </span>
-              ) : (
-                <span />
               )}
-              <Button
-                variant="secondary"
+              <button
+                type="button"
                 disabled={note.trim().length === 0 || sent}
-                className="ml-auto"
+                className="ml-auto px-gutter-lg py-gutter-xs md:py-gutter-sm rounded-full bg-light-secondary-container text-light-on-secondary-container font-body text-label-lg"
                 onClick={() => {
                   onSendPostcard(note.trim());
                   setSent(true);
                   setNote('');
                 }}
               >
-                <span className="font-body text-label-lg">{sent ? 'Sent' : 'Send postcard'}</span>
-              </Button>
+                {sent ? 'Sent' : 'Send postcard'}
+              </button>
             </div>
           </section>
         </div>
 
         {/* Right: tomorrow teaser & CTA */}
         <aside className="flex flex-col gap-gutter-lg">
-          <section className="rounded-xl bg-light-surface-container-low p-gutter-lg md:p-gutter-xl border border-light-outline-variant/40 flex flex-col gap-gutter-md">
+          <section className="rounded-xl bg-light-surface-container-low p-gutter-lg md:p-gutter-xl border border-light-outline-variant/40 flex flex-col gap-gutter-sm md:gap-gutter-md">
             <h2 className="font-headline text-headline-md text-light-on-surface">
               Tomorrow in {locationLabel}
             </h2>
             <div className="flex items-center gap-gutter-sm md:gap-gutter-md text-light-on-surface-variant">
-              <Icon name="auto_awesome" className="text-light-primary text-lg md:text-xl" />
-              <span className="font-body text-body-sm md:text-body-md">
-                {tomorrowEvent.label} tomorrow
-              </span>
-            </div>
-            <div className="flex items-center gap-gutter-sm md:gap-gutter-md text-light-on-surface-variant">
-              <Icon name="luggage" className="text-light-tertiary text-lg md:text-xl" />
+              <Icon name="wb_sunny" className="text-light-primary text-lg md:text-xl" />
               <span className="font-body text-body-sm md:text-body-md">
                 {preview.arrivals.length > 0
                   ? `Arriving: ${preview.arrivals
@@ -274,9 +247,18 @@ export function EndOfDay({
               </span>
             </div>
             <div className="flex items-center gap-gutter-sm md:gap-gutter-md text-light-on-surface-variant">
-              <Icon name="notifications_active" className="text-lg md:text-xl" />
+              <Icon name="auto_awesome" className="text-light-tertiary text-lg md:text-xl" />
               <span className="font-body text-body-sm md:text-body-md">
-                Daily reminders arrive with the online version.
+                {tomorrowEvent.label} tomorrow
+              </span>
+            </div>
+            <div className="flex items-center gap-gutter-sm md:gap-gutter-md text-light-on-surface-variant">
+              <Icon
+                name="notifications_active"
+                className="text-light-on-surface-variant text-lg md:text-xl"
+              />
+              <span className="font-body text-body-sm md:text-body-md">
+                Daily reminder at 19:00
               </span>
             </div>
           </section>

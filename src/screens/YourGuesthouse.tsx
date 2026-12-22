@@ -105,12 +105,6 @@ const SPOTS: DecorSpot[] = [
         svg: '<svg viewBox="0 0 40 40" class="w-9 h-9 drop-shadow-md"><ellipse cx="20" cy="17" rx="12" ry="5" fill="#FFF8F6" stroke="#82533B" stroke-width="2"/><line x1="20" y1="22" x2="20" y2="33" stroke="#663C26" stroke-width="3"/><line x1="13" y1="33" x2="27" y2="33" stroke="#663C26" stroke-width="3" stroke-linecap="round"/></svg>',
       },
       {
-        id: 'petBowl',
-        name: 'Pet Bowl',
-        tag: 'pets',
-        svg: '<svg viewBox="0 0 40 40" class="w-9 h-9 drop-shadow-md"><ellipse cx="20" cy="27" rx="12" ry="5" fill="#DA763F" stroke="#663C26" stroke-width="2"/><path d="M9 25h22l-3-7H12l-3 7z" fill="#9A4510"/><circle cx="20" cy="20" r="2.5" fill="#FFF8F6"/></svg>',
-      },
-      {
         id: 'herbs',
         name: 'Herb Pots',
         tag: 'nature',
@@ -154,15 +148,6 @@ const SEGMENT_ICON: Record<string, string> = {
   business: 'work',
 };
 
-/** What a tagged decor item tells difficult guests, in player words. */
-const DECOR_TAG_LABEL: Record<string, string> = {
-  nightlife: 'night-owls feel at home',
-  pets: 'four-legged guests welcome',
-  food: 'foodies linger',
-  nature: 'nature lovers breathe out',
-  quiet: 'quiet seekers rest easy',
-};
-
 function loadPlaced(): Record<string, string> {
   try {
     return { porch: 'none', door: 'none', gable: 'none', dock: 'none', roof: 'none', ...JSON.parse(localStorage.getItem(DECOR_KEY) ?? '{}') };
@@ -204,7 +189,6 @@ export function YourGuesthouse({
   const home = state.homes[0];
   const [placed, setPlaced] = useState<Record<string, string>>(() => loadPlaced());
   const [activeSpot, setActiveSpot] = useState<string | null>(null);
-  const [decorateMode, setDecorateMode] = useState(false);
   const [welcomed, setWelcomed] = useState(false);
 
   useEffect(() => {
@@ -222,6 +206,7 @@ export function YourGuesthouse({
   }, [placed]);
 
   const placedCount = SPOTS.filter((s) => placed[s.id] && placed[s.id] !== 'none').length;
+  const decorateMode = activeSpot !== null;
   const eventDef = CONFIG.events[preview.eventId];
   const forecast = [0, 1, 2].map((offset) => eventForDay(CONFIG, state.seed, preview.day + offset));
   const location = CONFIG.locations[home.location];
@@ -229,7 +214,14 @@ export function YourGuesthouse({
 
   const pickSpot = (id: string) => {
     setActiveSpot(id);
-    setDecorateMode(true);
+  };
+
+  const toggleDecorate = () => {
+    setActiveSpot(decorateMode ? null : 'porch');
+  };
+
+  const closeDrawer = () => {
+    setActiveSpot(null);
   };
 
   const place = (spotId: string, itemId: string) => {
@@ -240,13 +232,22 @@ export function YourGuesthouse({
 
   return (
     <Page>
+      {/* Pop-in settle animation for newly placed decor (from the design export). */}
+      <style>{`
+        @keyframes sucasaDecorPop {
+          0% { transform: scale(0.55); opacity: 0; }
+          70% { transform: scale(1.12); opacity: 1; }
+          100% { transform: scale(1); opacity: 1; }
+        }
+        .decor-pop { animation: sucasaDecorPop 280ms cubic-bezier(0.34, 1.56, 0.64, 1) forwards; }
+      `}</style>
       <header className="flex items-center justify-between gap-gutter-sm">
         <div className="flex items-center gap-gutter-sm min-w-0">
           <Button variant="icon" aria-label="Back to overview" onClick={onBack} className="shrink-0">
             <Icon name="arrow_back" />
           </Button>
           <div className="min-w-0">
-            <h1 className="font-headline text-headline-lg-mobile text-light-on-surface text-balance truncate">
+            <h1 className="font-headline text-headline-lg-mobile text-light-on-surface text-balance">
               {houseTitle}
             </h1>
             <div className="flex items-center gap-gutter-xs text-light-on-surface-variant">
@@ -264,7 +265,7 @@ export function YourGuesthouse({
         <div className="shrink-0 inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-low border border-light-outline-variant/50 shadow-sm">
           <Icon name="toll" fill className="text-title-md text-light-primary" />
           <span className="font-mono text-mono-md text-light-on-surface tabular-nums">
-            ${state.pot}
+            {state.pot}
           </span>
         </div>
       </header>
@@ -289,7 +290,7 @@ export function YourGuesthouse({
               <button
                 type="button"
                 aria-pressed={decorateMode}
-                onClick={() => setDecorateMode(!decorateMode)}
+                onClick={toggleDecorate}
                 className="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-lowest/95 text-light-on-surface border border-light-outline-variant/60 shadow-md hover:bg-light-surface-container-low active:translate-y-0.5 transition-transform duration-state-change ease-state-change"
               >
                 <Icon name="palette" className="text-body-md text-light-primary" />
@@ -299,26 +300,40 @@ export function YourGuesthouse({
               </button>
             </div>
 
-            {/* Decoration hotspots */}
+            {/* Decoration hotspots — always visible, per the design */}
             <div className="absolute inset-0">
               {SPOTS.map((s) => {
                 const item = s.items.find((i) => i.id === placed[s.id]);
-                const visible = decorateMode || (placed[s.id] && placed[s.id] !== 'none');
+                const selected = activeSpot === s.id;
+                const base =
+                  'absolute -translate-x-1/2 -translate-y-1/2 flex items-center justify-center rounded-full transition-transform duration-decor-place ease-decor-place focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-primary';
                 return (
                   <button
                     key={s.id}
                     type="button"
                     style={{ left: `${s.x}%`, top: `${s.y}%` }}
                     onClick={() => pickSpot(s.id)}
-                    aria-label={`${s.name}${item && item.id !== 'none' ? `: ${item.name}` : ' empty'}`}
-                    className={`absolute -translate-x-1/2 -translate-y-1/2 transition-transform duration-decor-place ${
-                      decorateMode ? 'opacity-100' : visible ? 'opacity-100' : 'opacity-0 pointer-events-none'
-                    } ${activeSpot === s.id ? 'scale-125' : 'hover:scale-110'}`}
+                    aria-label={`Decorate ${s.name}`}
+                    className={
+                      item && item.id !== 'none'
+                        ? `${base} w-11 h-11 hover:scale-110 ${
+                            selected ? 'ring-2 ring-light-primary bg-light-surface-container-lowest/70' : ''
+                          }`
+                        : `${base} w-8 h-8 border-2 border-light-surface-container-lowest shadow-md ${
+                            selected
+                              ? 'bg-light-primary text-light-on-primary scale-110'
+                              : 'bg-light-surface-container-lowest/85 text-light-primary hover:scale-110'
+                          }`
+                    }
                   >
                     {item && item.id !== 'none' ? (
-                      <span dangerouslySetInnerHTML={{ __html: item.svg }} />
+                      <span
+                        key={item.id}
+                        className="decor-pop inline-flex items-center justify-center"
+                        dangerouslySetInnerHTML={{ __html: item.svg }}
+                      />
                     ) : (
-                      <span className="block w-9 h-9 rounded-full border-2 border-dashed border-white/80 bg-light-primary/30 backdrop-blur-sm" />
+                      <Icon name="add" className="text-body-md" />
                     )}
                   </button>
                 );
@@ -327,28 +342,28 @@ export function YourGuesthouse({
 
             <div className="absolute bottom-gutter-sm inset-x-gutter-sm flex items-center justify-between gap-gutter-xs">
               <span className="px-gutter-sm py-gutter-xs rounded-full bg-light-inverse-surface/90 font-body text-label-sm text-light-inverse-on-surface">
-                {decorateMode ? 'Tap a spot to decorate' : 'Tap a spot on the house'}
+                Tap a spot on the house
               </span>
               <span className="px-gutter-sm py-gutter-xs rounded-full bg-light-inverse-surface/90 font-mono text-mono-sm text-light-inverse-on-surface tabular-nums">
-                {placedCount}/5 placed
+                {placedCount}/{SPOTS.length} placed
               </span>
             </div>
           </div>
 
-          {/* Decoration picker drawer */}
-          {decorateMode && spot && (
+          {/* Decoration picker drawer (opens when a spot is tapped or Decorate is active) */}
+          {spot && (
             <div className="rounded-xl bg-light-surface-container-lowest p-gutter-lg shadow-md border border-light-outline-variant/60 flex flex-col gap-gutter-md">
               <div className="flex items-center justify-between gap-gutter-sm">
                 <div>
                   <h2 className="font-body text-title-md text-light-on-surface">{spot.name}</h2>
                   <p className="font-body text-body-sm text-light-on-surface-variant">
-                    Pick an item to place here · tagged items also win over picky guests
+                    Cosmetic only · Pick an item to place here
                   </p>
                 </div>
                 <button
                   type="button"
                   aria-label="Close decoration picker"
-                  onClick={() => setDecorateMode(false)}
+                  onClick={closeDrawer}
                   className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-light-surface-container-low text-light-on-surface hover:bg-light-surface-container transition-colors duration-state-change"
                 >
                   <Icon name="close" className="text-title-md" />
@@ -356,20 +371,30 @@ export function YourGuesthouse({
               </div>
 
               <div className="flex items-center gap-gutter-xs overflow-x-auto pb-gutter-xs">
-                {SPOTS.map((s) => (
-                  <button
-                    key={s.id}
-                    type="button"
-                    onClick={() => setActiveSpot(s.id)}
-                    className={`shrink-0 px-gutter-sm py-gutter-xs rounded-full font-body text-label-sm transition-colors duration-state-change ${
-                      s.id === activeSpot
-                        ? 'bg-light-primary text-light-on-primary'
-                        : 'bg-light-surface-container-high text-light-on-surface'
-                    }`}
-                  >
-                    {s.name}
-                  </button>
-                ))}
+                {SPOTS.map((s) => {
+                  const isCurrent = s.id === activeSpot;
+                  const pillClass = `shrink-0 px-gutter-md py-gutter-xs rounded-full font-body text-label-sm transition-colors duration-state-change ${
+                    isCurrent
+                      ? 'bg-light-primary text-light-on-primary'
+                      : 'bg-light-surface-container-high text-light-on-surface hover:bg-light-secondary-container'
+                  }`;
+                  // The current spot is a marker, not a button — picking it again
+                  // is a no-op, so it stays out of the tab order.
+                  return isCurrent ? (
+                    <span key={s.id} aria-current="true" className={pillClass}>
+                      {s.name}
+                    </span>
+                  ) : (
+                    <button
+                      key={s.id}
+                      type="button"
+                      onClick={() => setActiveSpot(s.id)}
+                      className={pillClass}
+                    >
+                      {s.name}
+                    </button>
+                  );
+                })}
               </div>
 
               <div className="grid grid-cols-3 gap-gutter-sm items-stretch">
@@ -379,27 +404,22 @@ export function YourGuesthouse({
                     type="button"
                     onClick={() => place(spot.id, item.id)}
                     aria-pressed={placed[spot.id] === item.id}
-                    className={`rounded-xl p-gutter-sm flex flex-col items-center justify-center gap-gutter-xs transition-all duration-decor-place ${
+                    className={`rounded-lg p-gutter-sm flex flex-col items-center justify-center gap-gutter-xs border transition-transform duration-state-change active:translate-y-0.5 ${
                       placed[spot.id] === item.id
-                        ? 'bg-light-secondary-container border-2 border-light-primary scale-105'
-                        : 'bg-light-surface-container-low border border-transparent hover:bg-light-surface-container'
+                        ? 'bg-light-secondary-container border-light-primary text-light-on-secondary-container shadow-sm'
+                        : 'bg-light-surface-container-low border-light-outline-variant/40 text-light-on-surface hover:bg-light-surface-container'
                     }`}
                   >
-                    {item.svg ? (
-                      <span dangerouslySetInnerHTML={{ __html: item.svg }} />
-                    ) : (
-                      <span className="inline-flex items-center justify-center w-9 h-9 rounded-full border-2 border-dashed border-light-outline-variant text-light-on-surface-variant">
-                        <Icon name="remove" className="text-base" />
-                      </span>
-                    )}
-                    <span className="font-body text-label-sm text-light-on-surface">
+                    <div className="w-10 h-10 flex items-center justify-center">
+                      {item.svg ? (
+                        <span dangerouslySetInnerHTML={{ __html: item.svg }} />
+                      ) : (
+                        <Icon name="block" className="text-headline-md text-light-on-surface-variant" />
+                      )}
+                    </div>
+                    <span className="font-body text-label-sm text-center">
                       {item.name}
                     </span>
-                    {item.tag && (
-                      <span className="font-body text-label-sm text-light-primary">
-                        {DECOR_TAG_LABEL[item.tag]}
-                      </span>
-                    )}
                   </button>
                 ))}
               </div>
@@ -416,7 +436,7 @@ export function YourGuesthouse({
               Today's guests
             </h2>
             <span className="font-mono text-mono-sm text-light-on-surface-variant tabular-nums">
-              Rate: ${home.rate}
+              {`Rate: ${home.rate} coins`}
             </span>
           </div>
           {preview.cancellation && (
@@ -437,7 +457,7 @@ export function YourGuesthouse({
               </p>
             </Card>
           ) : (
-            <div className="grid gap-gutter-sm">
+            <div className="grid grid-cols-1 gap-gutter-sm">
               {preview.arrivals.slice(0, 4).map((a) => {
                 const seg = CONFIG.segments[a.segment];
                 const persona = guestById(a.personaId);
@@ -507,7 +527,7 @@ export function YourGuesthouse({
                         </div>
                       </div>
                       <span className="shrink-0 inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container-lowest font-mono text-mono-sm text-light-tertiary tabular-nums">
-                        ${budget}
+                        {`${budget} coins`}
                       </span>
                     </header>
                     {(a.redFlagNote || a.coHostWarned || a.request) && !a.cancelled && (
@@ -570,8 +590,8 @@ export function YourGuesthouse({
                       {a.fits && !turnedAway && !a.cancelled && (
                         <p className="font-body text-body-sm text-light-on-surface-variant text-pretty flex-1">
                           {home.rate <= a.effectiveBudget * 0.8
-                            ? `Your $${home.rate} rate is a great bargain for them—room for another guest today.`
-                            : `Your $${home.rate} rate fits their $${budget} budget.`}
+                            ? `Your ${home.rate}-coin rate is a great bargain for them—room for a second guest today.`
+                            : `Your ${home.rate}-coin rate fits their ${budget} coins.`}
                         </p>
                       )}
                       {!a.cancelled &&
@@ -823,15 +843,19 @@ export function YourGuesthouse({
                     <Icon
                       name={EVENT_ICON[eventId] ?? 'wb_sunny'}
                       fill={i === 0}
-                      className="text-title-md text-light-primary"
+                      className={`text-title-md ${i === 0 ? 'text-light-primary' : 'text-light-tertiary'}`}
                     />
                   </div>
                   <span className="font-body text-title-md text-light-on-surface">{e.label}</span>
-                  <span className="font-body text-body-sm text-light-tertiary">
+                  <span
+                    className={`font-body text-body-sm ${
+                      i === 0 ? 'text-light-tertiary' : 'text-light-on-surface-variant'
+                    }`}
+                  >
                     {e.amenityDelta > 0
-                      ? 'More things to do'
+                      ? `+${e.amenityDelta} amenity`
                       : e.amenityDelta < 0
-                        ? 'Fewer things to do'
+                        ? `${e.amenityDelta} amenity`
                         : e.noiseDelta > 0
                           ? `+${e.noiseDelta} noise`
                           : 'Steady stay'}
@@ -843,19 +867,21 @@ export function YourGuesthouse({
         </section>
 
         {/* Town situation */}
-        <Card className="!bg-light-surface-container-lowest">
-          <div className="flex items-center justify-between gap-gutter-md">
-            <div>
-              <h3 className="font-body text-title-md text-light-on-surface">Town situation</h3>
-              <p className="font-body text-body-sm text-light-on-surface-variant">
-                {location.label} · your street today
-              </p>
+        <Card className="!bg-light-surface-container-lowest !p-gutter-lg flex flex-col gap-gutter-sm">
+          <header className="flex items-center justify-between gap-gutter-sm">
+            <div className="flex items-center gap-gutter-xs">
+              <Icon name="location_on" className="text-title-md text-light-tertiary" />
+              <h3 className="font-body text-title-md text-light-on-surface text-balance">
+                {`Town situation · ${location.label}`}
+              </h3>
             </div>
-            <span className="flex flex-col items-end font-mono text-mono-sm text-light-tertiary tabular-nums">
-              <span>Noise {Math.round(home.noise)}/10</span>
-              <span>Things to do {Math.round(home.amenities)}/10</span>
+            <span className="font-mono text-mono-sm text-light-on-surface-variant tabular-nums">
+              {`Clean ${Math.round(home.cleanliness)} · Comfort ${Math.round(home.comfort)}`}
             </span>
-          </div>
+          </header>
+          <p className="font-body text-body-sm text-light-on-surface-variant text-pretty">
+            {`${eventDef.label} in ${location.label} (Noise ${Math.round(home.noise)}/10). Things to do nearby sit at ${Math.round(home.amenities)}/10.`}
+          </p>
         </Card>
         </div>
       </main>

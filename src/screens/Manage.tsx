@@ -1,22 +1,55 @@
 // Manage & grow (design: manage_mobile + manage_desktop). Guesthouse levels,
-// nightly price, suggested actions, more actions, co-host challenge, finish
-// day. Levels/price/suggestions form the left column on desktop; more
-// actions, the challenge and finish sit in the right aside.
+// nightly price, suggested actions in the left column; host actions, the
+// co-host challenge and finish day in the right aside.
 
-import { useState } from 'react';
 import { CONFIG } from '../../engine/config';
 import type { ActionId, ChallengeId, DayPreview, GameState } from '../../engine/types';
 import { actionCost, canPerformAction } from '../../engine/actions';
 import { resolveChallenge } from '../../engine/challenges';
 import type { Pending } from './shared';
 import { Button, Icon, Page } from '../ui/bits';
+import type { ReactNode } from 'react';
+import { IMAGES } from '../cohosts';
+
+// Same accommodation → image mapping App.tsx uses (App should ideally pass
+// houseImage as a prop; until then this mirrors houseImageOf, starter first).
+const ACCOMMODATION_IMAGE: Record<string, string> = {
+  houseboat: IMAGES.houseboat,
+  treehouse: IMAGES.treehut,
+  windmill: IMAGES.treehut,
+  lighthouse: IMAGES.treehut,
+  apartment: IMAGES.loft,
+  cityHouse: IMAGES.loft,
+  loft: IMAGES.loft,
+  cottage: IMAGES.cottage,
+  cabin: IMAGES.cottage,
+  farmhouse: IMAGES.cottage,
+  chalet: IMAGES.cottage,
+  manorWing: IMAGES.manor,
+  castle: IMAGES.manor,
+  riad: IMAGES.manor,
+};
+
+/** Hero avatar of the player's guesthouse (starter image when one was picked). */
+function houseImageOf(state: GameState): string {
+  try {
+    const raw = localStorage.getItem('sucasa-starter-v1');
+    if (raw) {
+      const starter = JSON.parse(raw) as { img?: string };
+      if (starter?.img) return starter.img;
+    }
+  } catch {
+    // fall through to the accommodation map
+  }
+  return ACCOMMODATION_IMAGE[state.homes[0].accommodation] ?? IMAGES.treehut;
+}
 
 const ACTION_ICON: Record<ActionId, string> = {
   clean: 'cleaning_services',
   furnish: 'chair',
   promote: 'campaign',
   soundproof: 'volume_off',
-  localPartners: 'storefront',
+  localPartners: 'handshake',
   upgrade: 'upgrade',
   growth: 'add_home',
 };
@@ -26,7 +59,7 @@ const ACTION_BLURB: Record<ActionId, string> = {
   furnish: 'Cozy chair & soft throws',
   promote: 'Get the word out around town',
   soundproof: 'Fixes recent noise feedback',
-  localPartners: 'Tea & pastry deals — more things to do nearby',
+  localPartners: 'Co-op tours & guides · more things to do nearby',
   upgrade: 'Raises home level — growth needs it',
   growth: 'One more bookable guest slot',
 };
@@ -89,6 +122,7 @@ export function Manage({
   pending,
   setPending,
   houseTitle,
+  nav,
   onBack,
   onFinishDay,
 }: {
@@ -97,11 +131,13 @@ export function Manage({
   pending: Pending;
   setPending: (p: Pending) => void;
   houseTitle: string;
+  /** Core loop nav pill (desktop header; mobile uses the App bottom bar). */
+  nav?: ReactNode;
   onBack: () => void;
   onFinishDay: () => void;
 }) {
   const home = state.homes[0];
-  const [showMore, setShowMore] = useState(false);
+  const houseImage = houseImageOf(state);
   const sliderMax = Math.max(200, preview.priceHint.max + 20, home.rate + 20);
 
   const toggleAction = (id: ActionId) => {
@@ -146,13 +182,23 @@ export function Manage({
   const challengeChoice = openChallenge ? pending.challengeChoices[openChallenge.id] : undefined;
 
   return (
-    <Page maxW="md:max-w-5xl">
-      <header className="flex items-center justify-between gap-gutter-sm">
-        <div className="flex items-center gap-gutter-sm">
-          <Button variant="icon" aria-label="Back to guesthouse" onClick={onBack}>
+    <Page maxW="md:max-w-5xl" className="pb-24 md:pb-gutter-xl">
+      <header className="flex items-center justify-between gap-gutter-sm md:gap-gutter-md">
+        <div className="flex items-center gap-gutter-sm md:gap-gutter-md min-w-0">
+          <button
+            type="button"
+            aria-label="Back to guesthouse"
+            onClick={onBack}
+            className="w-10 h-10 rounded-full bg-light-surface-container-high text-light-on-surface flex items-center justify-center shrink-0 hover:bg-light-surface-container-highest transition-colors"
+          >
             <Icon name="arrow_back" />
-          </Button>
-          <div>
+          </button>
+          <img
+            src={houseImage}
+            alt="SuCasa"
+            className="w-11 h-11 md:w-14 md:h-14 rounded-full object-cover shrink-0 shadow-sm"
+          />
+          <div className="min-w-0">
             <span className="font-body text-label-sm text-light-primary">
               {houseTitle} · SuCasa
             </span>
@@ -161,6 +207,7 @@ export function Manage({
             </h1>
           </div>
         </div>
+        {nav && <div className="hidden md:block shrink-0">{nav}</div>}
         <div className="inline-flex items-center gap-gutter-xs md:gap-gutter-sm px-gutter-md md:px-gutter-lg py-gutter-xs md:py-gutter-sm rounded-full bg-light-secondary-container text-light-on-secondary-container">
           <Icon name="savings" className="text-base md:text-lg" />
           <span className="hidden md:inline font-body text-label-lg">Shared pot:</span>
@@ -241,51 +288,27 @@ export function Manage({
               />
             ))}
           </section>
-
-          {showMore && (
-            <section className="flex flex-col gap-gutter-sm">
-              <h2 className="font-headline text-headline-md text-light-on-surface">
-                More actions
-              </h2>
-              {ALL_ACTIONS.filter(
-                (id) => !preview.suggestions.includes(id)
-              ).map((id) => (
-                <ActionRow
-                  key={id}
-                  id={id}
-                  home={home}
-                  selected={pending.actions.has(id)}
-                  potLeft={potLeft}
-                  onToggle={() => toggleAction(id)}
-                />
-              ))}
-            </section>
-          )}
         </div>
 
-        {/* Right: more actions, challenge, finish */}
+        {/* Right: host actions, challenge, finish */}
         <div className="flex flex-col gap-gutter-lg">
-          <button
-            type="button"
-            onClick={() => setShowMore(!showMore)}
-            className="flex items-center justify-between gap-gutter-md rounded-xl bg-light-surface-container-low px-gutter-lg py-gutter-md md:p-gutter-lg w-full text-left"
-          >
-            <span className="min-w-0">
-              <span className="block font-body text-title-md text-light-on-surface">
-                {showMore ? 'Hide more actions' : 'More actions'}
-              </span>
-              <span className="hidden md:block font-body text-body-sm text-light-on-surface-variant">
-                Decorate treehut, house rules, local tips
-              </span>
-            </span>
-            <span className="font-body text-label-sm text-light-primary md:hidden">
-              Decor · House rules
-            </span>
-            <Icon
-              name={showMore ? 'expand_less' : 'chevron_right'}
-              className="text-light-primary hidden md:block shrink-0"
-            />
-          </button>
+          <section className="flex flex-col gap-gutter-sm">
+            <h2 className="font-headline text-headline-md text-light-on-surface">
+              Host actions
+            </h2>
+            {ALL_ACTIONS.filter(
+              (id) => !preview.suggestions.includes(id)
+            ).map((id) => (
+              <ActionRow
+                key={id}
+                id={id}
+                home={home}
+                selected={pending.actions.has(id)}
+                potLeft={potLeft}
+                onToggle={() => toggleAction(id)}
+              />
+            ))}
+          </section>
 
           {amenityIssue ? (
             <section className="rounded-xl bg-light-surface-container-lowest p-gutter-lg border border-error/40 flex flex-col gap-gutter-md">
@@ -363,46 +386,46 @@ export function Manage({
                   </p>
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-gutter-sm">
-                <Button
-                  variant="primary"
-                  disabled={(challengeOutcome('full')?.cost ?? 0) > challengeHeadroom}
-                  onClick={() =>
-                    setPending({
-                      ...pending,
-                      challengeChoices: { ...pending.challengeChoices, [openChallenge.id]: 'full' },
-                    })
-                  }
-                  className={challengeChoice === 'full' ? 'opacity-80' : ''}
-                >
-                  <span className="font-body text-label-lg">
+              {!challengeChoice && (
+                <div className="grid grid-cols-2 gap-gutter-sm">
+                  <button
+                    type="button"
+                    disabled={(challengeOutcome('full')?.cost ?? 0) > challengeHeadroom}
+                    onClick={() =>
+                      setPending({
+                        ...pending,
+                        challengeChoices: { ...pending.challengeChoices, [openChallenge.id]: 'full' },
+                      })
+                    }
+                    className="px-gutter-lg py-gutter-sm rounded-full bg-light-primary text-light-on-primary font-body text-label-lg disabled:opacity-50"
+                  >
                     Help (${challengeOutcome('full')?.cost})
-                  </span>
-                </Button>
-                <Button
-                  variant="neutral"
-                  onClick={() =>
-                    setPending({
-                      ...pending,
-                      challengeChoices: { ...pending.challengeChoices, [openChallenge.id]: 'ignore' },
-                    })
-                  }
-                  className={challengeChoice === 'ignore' ? 'opacity-80' : ''}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setPending({
+                        ...pending,
+                        challengeChoices: { ...pending.challengeChoices, [openChallenge.id]: 'ignore' },
+                      })
+                    }
+                    className="px-gutter-lg py-gutter-sm rounded-full bg-light-surface-container-high text-light-on-surface font-body text-label-lg"
+                  >
+                    Skip
+                  </button>
+                </div>
+              )}
+              {challengeChoice && (
+                <p
+                  className={`font-body text-body-sm ${
+                    challengeChoice === 'full' ? 'text-success' : 'text-light-on-surface-variant'
+                  }`}
                 >
-                  <span className="font-body text-label-lg">Skip</span>
-                </Button>
-              </div>
-              <p
-                className={`font-body text-body-sm ${
-                  challengeChoice === 'full' ? 'text-success' : 'text-light-on-surface-variant'
-                }`}
-              >
-                {challengeChoice === 'full'
-                  ? `Full repair funded — $${challengeOutcome('full')?.cost} leaves the pot when the day ends, ${rewardText(challengeOutcome('full')!)}.`
-                  : challengeChoice === 'ignore'
-                    ? `Skipped for today — your co-hosts will patch it themselves after day ${openChallenge.deadlineDay}.`
-                    : `No answer yet — help pays $${challengeOutcome('full')?.cost} from the pot, skipping is free but the collective's rating takes a ${challengeOutcome('ignore')?.rewardRating} hit. Answer by day ${openChallenge.deadlineDay}.`}
-              </p>
+                  {challengeChoice === 'full'
+                    ? `Full repair funded — $${challengeOutcome('full')?.cost} leaves the pot when the day ends, ${rewardText(challengeOutcome('full')!)}.`
+                    : `Skipped for today — your co-hosts will patch it themselves after day ${openChallenge.deadlineDay}.`}
+                </p>
+              )}
             </section>
           ) : (
             <section className="rounded-xl bg-light-surface-container-low px-gutter-lg py-gutter-md">
@@ -454,9 +477,11 @@ function ActionRow({
       <div className="flex items-center gap-gutter-md">
         <div
           className={`w-10 h-10 md:w-11 md:h-11 rounded-full flex items-center justify-center shrink-0 ${
-            selected
+            selected || highlighted
               ? 'bg-light-secondary-container text-light-on-secondary-container'
-              : 'bg-light-surface-container-high text-light-on-surface'
+              : id === 'localPartners'
+                ? 'bg-light-surface-container-high text-light-tertiary'
+                : 'bg-light-surface-container-high text-light-on-surface'
           } ${!check.ok || !affordable ? 'opacity-50' : ''}`}
         >
           <Icon name={ACTION_ICON[id]} />
@@ -488,7 +513,11 @@ function ActionRow({
         className={`px-gutter-md md:px-gutter-lg py-gutter-xs md:py-gutter-sm rounded-full font-mono text-mono-sm tabular-nums shrink-0 transition-colors duration-state-change ${
           selected
             ? 'bg-light-surface-container-low text-success'
-            : 'bg-light-primary text-light-on-primary disabled:bg-light-surface-container-high disabled:text-light-on-surface-variant'
+            : id === 'localPartners'
+              ? 'bg-light-tertiary text-light-on-tertiary disabled:opacity-50'
+              : highlighted
+                ? 'bg-light-primary text-light-on-primary disabled:bg-light-surface-container-high disabled:text-light-on-surface-variant'
+                : 'bg-light-surface-container-high text-light-on-surface disabled:opacity-50'
         }`}
       >
         {selected ? 'Done' : `$${cost}`}

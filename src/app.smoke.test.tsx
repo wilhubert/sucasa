@@ -18,7 +18,7 @@ afterEach(() => {
 /** Walk onboarding up to the Your Guesthouse screen. */
 function onboard() {
   fireEvent.click(screen.getByRole('button', { name: /Join the group/i }));
-  fireEvent.click(screen.getByRole('button', { name: /Choose Houseboat/i }));
+  fireEvent.click(screen.getByRole('button', { name: /Choose Passenger Bus/i }));
   fireEvent.click(screen.getByRole('button', { name: /Place my guesthouse/i }));
   fireEvent.click(screen.getByRole('button', { name: /Set price and continue/i }));
 }
@@ -54,8 +54,8 @@ describe('app flow', () => {
     fireEvent.click(screen.getByRole('button', { name: /Join the group/i }));
 
     // Choose guesthouse
-    expect(screen.getByText('Choose your guesthouse')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: /Choose Houseboat/i }));
+    expect(screen.getByText('Choose your starter BnB')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Choose Passenger Bus/i }));
 
     // Co-host map (onboarding)
     expect(screen.getByText('Your co-hosts across the world')).toBeTruthy();
@@ -63,10 +63,10 @@ describe('app flow', () => {
     fireEvent.click(screen.getByRole('button', { name: /Place my guesthouse/i }));
 
     // First day
-    expect(screen.getByText('Your first guesthouse')).toBeTruthy();
-    // The arriving guest shows as a named persona check-in with a stay length.
-    expect(screen.getByText(/Checking in today from/i)).toBeTruthy();
-    expect(screen.getByText(/staying \d+ nights?/i)).toBeTruthy();
+    expect(screen.getByText('Welcome to your first guesthouse')).toBeTruthy();
+    // The arriving guest shows as a named persona request with a stay length.
+    expect(screen.getByText(/Excited to be your first guest!/i)).toBeTruthy();
+    expect(screen.getByText(/· \d+ nights? ·/i)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Set price and continue/i }));
 
     // Your guesthouse
@@ -113,7 +113,7 @@ describe('app flow', () => {
   it('moves the home base and rewrites arcs and unlocks', async () => {
     render(<App />);
     fireEvent.click(screen.getByRole('button', { name: /Join the group/i }));
-    fireEvent.click(screen.getByRole('button', { name: /Choose Houseboat/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Choose Passenger Bus/i }));
 
     // Co-host map onboarding: default Portland + canal side feel.
     const firstPath = document.querySelector('svg[viewBox="0 0 400 300"] path');
