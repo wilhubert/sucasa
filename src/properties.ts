@@ -3,6 +3,13 @@
 // 12 global spots (Lv. 1–5). Card copy, prices, traits and images follow
 // choose_guesthouse_mobile/code.html and choose_guesthouse_desktop/code.html.
 //
+// Card images are served locally from public/images/properties/: the design
+// exports link them as hosted googleusercontent URLs that no longer resolve
+// (they now redirect to a Google sign-in page). The photos were recovered from
+// the rendered roster screenshot in design-screens/.../images/property-cards/
+// via scripts/extract-property-images.mjs; bus.jpg is the export's own
+// embedded base64 copy.
+//
 // Each card also maps onto an engine group + accommodation + location preset,
 // so the engine keeps playing the way it always has (types in a group play
 // identically, spec 5.2) while the UI shows the design's property names.
@@ -41,33 +48,33 @@ export interface StarterProperty {
 const IMG = {
   bus: '/images/properties/bus.jpg',
   station:
-    'https://lh3.googleusercontent.com/aida/ALJJyrCc6TcDFCniETswLF2esBZsT3PZNGrp7UQf0UVYCsucuUHdk1KcuS5sNHZMY0f8MXIBl9fbabzDk5ZCXO3m1KwmbICNd4wa-DZSit_Lbm80PEp4AEOq0sSw5YGhp2XRMR-0EAJH3XGAMRL78f0ZWp-EWrv48JIAlDr4Beyo5Y-Ohq7EB7xa56SqfqXWZHBNJfmkeXRa0brlGVz8u7NkRr-KsNKnpBdA-0SuJtFjzfHcAUXkXQ26wNquB-mrl4RMIjE',
+    '/images/properties/station.jpg',
   container:
-    'https://lh3.googleusercontent.com/aida/ALJJyrDzEEdj-ATGIpdt2pQCfo1ogd6FeRLu9mm2IohS-0zglzrSFTRFVr_aFuhYZbPjg3wZkziPt0f3JwezZ6sCEr08UvI5lBJoWrGlxka5JQYelJBF-VgWK8Jqh1oQLG_m7gKQ5fuQ5gM5l83x_wAYCFW1JM_F8A4S0EGNbHnBj7-m0_qgvt1BSUtibwoCsITI2whXqkxDIa4YaAI2JAlda5W5WqV6AxhKUAYCP0jOMYxxRFzO1oG0gNoPmfDlpFNh2sT1',
+    '/images/properties/container.jpg',
   iglu:
-    'https://lh3.googleusercontent.com/aida/ALJJyrDa8fQNRzvGz7zVU9XssoXdl6AGExIWpM2BGg7r8ZjYtFyeI5YI1O6Ckq41dg8rYPJl_Yru_VkN2hU9m0ZyCoRNdjStG5C0oxE9STQFkWBUuTYXVPjLrHG3HY6Eh-UlRsfO8sGIqlheei4vunwtp0PGCAojmfVnka_Sr7a5OiPljCJ867_Z5cABAsCeikJeceaUU_BFsmmPVqXdeV-frQSkuzVFnOnTTOE7CveRu1sncX_R10xGlU4VcdM0gq0',
+    '/images/properties/iglu.jpg',
   ranch:
-    'https://lh3.googleusercontent.com/aida/ALJJyrC-0b9QsR--BI4MRnNvZem_6NEtcB7J7iPpQM4xE1zKXo2dFYC3tGisgTRhWh3e83YS4d2RYk6Dz8e-jrMpGm6cKCu76I73rO0LnwtMQ1qtEM9wTcmF2nSur3LhIJClZlGQ9-N5caO7Qi6hMCWHdkB2Y1OUUsQKqfy7YlFtp757_HCl2qUNyP5PesTYkqpbruoijAFJysazdsDvTiCAjQNuV3Z7-6uC6hAdQ0piUoKreLs-i5NI0wfSteMB7v8O',
+    '/images/properties/ranch.jpg',
   treehouse:
-    'https://lh3.googleusercontent.com/aida/ALJJyrDeURFzMN-iTH90vX1W6SK3bmWPkg2KP_XnAzyNTyp7q7TfSgm75vqvnRwo2Ef-_pylOgh4ld9GF1uGDbynEC8lSLIfXxAg6sCFfFk4_GNOZgClHjso77NacWmU2qbipium0Qh2LWYnHJcqPX9zkAioXXykMjoXPWPT3xmgNbAPgApgX2TYespUn4xhUfBM-yDZp-mqGOgr-d35kQ2fmaDvJCG4XT-hVFKICfdQquDF8-Csl4tpkUVMU8q9TDOP57syLg',
+    '/images/properties/treehouse.jpg',
   surfshack:
-    'https://lh3.googleusercontent.com/aida/ALJJyrCrs5JlA9bFXLv7tzLsGFeYQwJQRxRMFXt8AC90ULKbqvyokbbB3RMK7nSTJErQMMFFkXiMQ7qyzE4DhnC-hbp8MW1605KS5cQrfbyQT1H1iHJlGlZE2cXVMGuYst6_pbdgRx5NrqGHu1-1umfugICOYOBQLXPJZ0gVaVl3Q5msOT0kO2E49GotQRCtPLppN4Z2RAO5ARKj_o7Nwy6AraRV51XpUH8Ejk2hyqL4m5X1jqKYYyGFwRiTuYQXsx5ohwUUMA',
+    '/images/properties/surfshack.jpg',
   teahouse:
-    'https://lh3.googleusercontent.com/aida/ALJJyrCJRr9HyzXdCav_GH_RoWQIB4CcMoavZidnajuBbn-FFsueyvgX4TDYk9sv3_6HNkBnxMvc9uUkPRRrmBM9Ds9GIPyzdF80nzr6QUVSrwUoX1jZG3f6_14zkr0maQkCBd_KJI-Kk-8Re0BPoTAc8rz3eKNfVPg5Nk34rjMb6IRGEv69SWnjzY9R7jclJR7GclwakdnRpbZ-Zgmf-uLyF-qd-14ccdZy4rdLdNEkIwaqbPECquXEFoEYg77S3F0c0vCI',
+    '/images/properties/teahouse.jpg',
   apartment:
-    'https://lh3.googleusercontent.com/aida/ALJJyrDS5MW6ab4gD1NGEKNXm1EhS9rsKX6FKhFwCqFGCdvmozNLE6mp5xsFOvm1McwoUk4uB8AzzcUZU6BMzq5eBf4HALE40Mehd7LnPHuC0xCI0aH0M8qoDHP5aoQHrNb5VH4aRZwLzWRdHvzcGrMOn1AsRh9DlHolOd_btzCiRk7gvZXdAHS7SH9-BzptWmGNd_0Npeel9HLCIJ9AnkjdKASzNnmKUYZ0YetSwl2pqU3k4f7i4_SAWp8CQEqZKTn0SBMo-A',
+    '/images/properties/apartment.jpg',
   bunker:
-    'https://lh3.googleusercontent.com/aida/ALJJyrBE9w9N8TvO0PQuTk18jhofXkRcb4JnejCBNYtiVKxeWiqybRyNOiG1_-eH5YTIxYmGmVAlHAbswAhDXoYxksiNDxVgJPWlfcD3TK0klO6XQmke2oRHYaAZX8JBSYNu4WhuSbWPWLOT79__lew-rEx8jDFuF2xxKGDPE6VTbisiIzYqNJxhKYw80JXykZfGrUWezHgZXm4opgluBit4VWDKrYiaLahWtRHf4QxmKR4QuzTlEHUM711qfXdWhBIYug',
+    '/images/properties/bunker.jpg',
   hut:
-    'https://lh3.googleusercontent.com/aida/ALJJyrBs-oWR5qySCaTy-acvdatT_Nhx7hFk_zdavvwsgZaZc1B_uZjN3NO5CpoPi7GkFAmR5UQEkuYpY_XY73pfp1d3A8FJpjlKyEQlzAsUcUbeY-N4obuZJGXJBYqSJxkIjjeANTiQ1qe9mmQrtUxgnOCelkX0xt7dloUzsy1JyYtcfNw64r1MucMXbWep7XO7XS3JVaGyd3M0qt3pCCFMzvvPycz45LlNq1njQKcjDBJ1VHn3wkwM03vV_y9W',
+    '/images/properties/hut.jpg',
   hanok:
-    'https://lh3.googleusercontent.com/aida/ALJJyrD74iB7WZevZVL2nIxq_486IhnlQQW22041UlvOHSJ6iBRHhKfkyHlBHwSE-Wp7RcEKuGqNfKlHocScrPun75gIcFKtdhiOucwdY9pr1qrhVnYnq3D0f-VhC2Xzh85XiJ_986HZGcuhmA3oRm6C-uqM8vfodlHFMcRb5IPayqaikzVLF3WhvmQCRzln3AOr2K7BSI6IR4OyMn34u7oT_ILLExKuA4WyJn2akfI-37MrwgVaX7bM_wvKg8CKd16Q',
+    '/images/properties/hanok.jpg',
   farm:
-    'https://lh3.googleusercontent.com/aida/ALJJyrBXy3zL6iLQY8yUBjV5vbmqb4Y10Z-zWX2_osHTnm0cWZzzI-h1fvpjJl_aoUv7gy6NAbnThvkOQK2c1mj6FV27EH5we_b5WlcAqIHj7vJRUi5lZfchRXpWiHMW4DDk_sJJ_enh8JWirZ0JEMzFo6Q3XZiOY6O6pXAsl_2WHwi2mGv1_0j8QEqgItOkGxScPdC-N3VeTTk7lv-Mkvhx3cf7sAtcNg6F25rsruczBRBrWxNNyvaJvRIdYVkmyg',
+    '/images/properties/farm.jpg',
   boathouse:
-    'https://lh3.googleusercontent.com/aida/ALJJyrCcsu1TR-Xf39siONh_YDOubEbXvQbB83BVmaJF7X-M8tewZaRtAXJOEPyTrYTHpzWC9KnrvHv8DXzkA3dcy7PzSldR1lCvEjYvXx3Ge7Hw0Bc5t4mJKdrmmAVve0PmFd6huj9N_2oEwVnZTNp4NidvFKAFjXYfS_onQGTF1y7C6ISbHuGoaGYpW_oMEfvs0j0puPldg0iQ4oBJYi7FGVzy_6lwHchjvxMexahqfFB7TPWfCSIg6-C8jcFqYPGSf-rnfA',
+    '/images/properties/boathouse.jpg',
   ruin:
-    'https://lh3.googleusercontent.com/aida/ALJJyrCAcBmG-4j-WCYk2JFxcHbNzbYbXAbggANCM6iDADIYrjUWNV0lpdPOcpxd8ySBdWAd7RWn2O4DCDpmAcS8ipkmNMD5RBSFB4vdBX2sBnFdopHN2I_NKE67RP9Ddj4CKc5uJPBCcwXAJ-T8gn6UzXjGGcAE6LVlOTBQON8Ou4CMfymslt6OPMK2G5IApI57_sNeGsmRGeQ2pYHYnf8FRrToWDhS4q7BXs2DfYPR6tSEU_HjnfZRhrinjlngdmE',
+    '/images/properties/ruin.jpg',
 };
 
 const trait = (
@@ -151,8 +158,8 @@ export const GLOBAL_PROPERTIES: StarterProperty[] = [
     traits: [
       trait('volume_off', true, 'Noise', 'Whisper-quiet snowpack', 'Quiet snowpack'),
       trait('directions_boat', false, 'Access', 'Remote fjord transfer', 'Fjord transfer'),
-      trait('explore', true, 'To do', 'Aurora & kayak tours', 'Aurora & kayak'),
-      trait('restaurant', false, 'Cuisine', 'Limited seasonal pantry', 'Light pantry'),
+      trait('explore', true, 'To do', 'Aurora & kayak tours', 'Aurora & kayaks'),
+      trait('restaurant', false, 'Cuisine', 'Limited seasonal pantry', 'Seasonal pantry'),
     ],
     group: 'cozy',
     accommodation: 'cabin',
@@ -169,9 +176,9 @@ export const GLOBAL_PROPERTIES: StarterProperty[] = [
     alt: 'Ranch in Texas',
     traits: [
       trait('volume_off', true, 'Noise', 'Wide-open quiet nights', 'Quiet nights'),
-      trait('directions_car', false, 'Access', 'Car needed to town', 'Car needed'),
+      trait('directions_car', false, 'Access', 'Car needed to town', 'Car to town'),
       trait('explore', true, 'To do', 'Trail rides & stargazing', 'Trail rides'),
-      trait('restaurant', true, 'Cuisine', 'Smokehouse BBQ', 'Smokehouse'),
+      trait('restaurant', true, 'Cuisine', 'Smokehouse BBQ', 'Smokehouse BBQ'),
     ],
     group: 'cozy',
     accommodation: 'farmhouse',
@@ -189,8 +196,8 @@ export const GLOBAL_PROPERTIES: StarterProperty[] = [
     traits: [
       trait('volume_up', false, 'Noise', 'Loud jungle dawn chorus', 'Jungle dawn'),
       trait('directions_boat', false, 'Access', 'Riverboat & rope bridge', 'Riverboat'),
-      trait('explore', true, 'To do', 'Wildlife & river treks', 'Wildlife treks'),
-      trait('restaurant', true, 'Cuisine', 'Fresh fruit & river fish', 'Fresh fruit'),
+      trait('explore', true, 'To do', 'Wildlife & river treks', 'River treks'),
+      trait('restaurant', true, 'Cuisine', 'Fresh fruit & river fish', 'Fresh river fish'),
     ],
     group: 'exotic',
     accommodation: 'treehouse',
@@ -206,10 +213,10 @@ export const GLOBAL_PROPERTIES: StarterProperty[] = [
     img: IMG.surfshack,
     alt: 'Surfshack in Weligama',
     traits: [
-      trait('volume_up', false, 'Noise', 'Rolling surf & beach bars', 'Surf & bars'),
+      trait('volume_up', false, 'Noise', 'Rolling surf & beach bars', 'Rolling surf'),
       trait('directions_walk', true, 'Access', 'Steps to reef break', 'Walk to reef'),
       trait('explore', true, 'To do', 'Surf lessons & whales', 'Surf & whales'),
-      trait('restaurant', true, 'Cuisine', 'Beach curry & roti', 'Beach curry'),
+      trait('restaurant', true, 'Cuisine', 'Beach curry & roti', 'Curry & roti'),
     ],
     group: 'exotic',
     accommodation: 'lighthouse',
@@ -226,8 +233,8 @@ export const GLOBAL_PROPERTIES: StarterProperty[] = [
     alt: 'Teahouse in Istanbul',
     traits: [
       trait('volume_up', false, 'Noise', 'Busy ferry & bazaar hum', 'Ferry & bazaar'),
-      trait('tram', true, 'Access', 'Tram & ferry nearby', 'Tram nearby'),
-      trait('explore', true, 'To do', 'Bosphorus & old city', 'Old-city walks'),
+      trait('tram', true, 'Access', 'Tram & ferry nearby', 'Tram & ferry'),
+      trait('explore', true, 'To do', 'Bosphorus & old city', 'Old city tours'),
       trait('restaurant', true, 'Cuisine', 'Turkish tea & meze', 'Tea & meze'),
     ],
     group: 'pristine',
@@ -244,10 +251,10 @@ export const GLOBAL_PROPERTIES: StarterProperty[] = [
     img: IMG.apartment,
     alt: 'Apartment in Luanda',
     traits: [
-      trait('volume_up', false, 'Noise', 'Lively coastal traffic', 'Street traffic'),
-      trait('directions_transit', true, 'Access', 'Central & airport-close', 'Central hub'),
-      trait('explore', true, 'To do', 'Bayfront & live music', 'Live music'),
-      trait('restaurant', true, 'Cuisine', 'Grilled coastal seafood', 'Bay seafood'),
+      trait('volume_up', false, 'Noise', 'Lively coastal traffic', 'Coastal traffic'),
+      trait('directions_transit', true, 'Access', 'Central & airport-close', 'Central transit'),
+      trait('explore', true, 'To do', 'Bayfront & live music', 'Bayfront music'),
+      trait('restaurant', true, 'Cuisine', 'Grilled coastal seafood', 'Grilled seafood'),
     ],
     group: 'pristine',
     accommodation: 'apartment',
@@ -263,10 +270,10 @@ export const GLOBAL_PROPERTIES: StarterProperty[] = [
     img: IMG.bunker,
     alt: 'Bunker in Berlin',
     traits: [
-      trait('volume_off', true, 'Noise', 'Thick walls block street', 'Thick walls'),
+      trait('volume_off', true, 'Noise', 'Thick walls block street', 'Thick stone walls'),
       trait('subway', true, 'Access', 'U-Bahn 3 min away', 'U-Bahn 3 min'),
-      trait('explore', true, 'To do', 'Art galleries & clubs', 'Art & clubs'),
-      trait('restaurant', false, 'Cuisine', 'Street bites, no kitchen', 'No kitchen'),
+      trait('explore', true, 'To do', 'Art galleries & clubs', 'Galleries & clubs'),
+      trait('restaurant', false, 'Cuisine', 'Street bites, no kitchen', 'Street bites'),
     ],
     group: 'cozy',
     accommodation: 'chalet',
@@ -282,10 +289,10 @@ export const GLOBAL_PROPERTIES: StarterProperty[] = [
     img: IMG.hut,
     alt: 'Mountain Hut in Langza',
     traits: [
-      trait('volume_off', true, 'Noise', 'Serene alpine silence', 'Alpine calm'),
-      trait('terrain', false, 'Access', 'Steep mountain pass', 'Steep pass'),
+      trait('volume_off', true, 'Noise', 'Serene alpine silence', 'Alpine silence'),
+      trait('terrain', false, 'Access', 'Steep mountain pass', 'Mountain pass'),
       trait('explore', true, 'To do', 'Fossil trails & monastery', 'Fossil trails'),
-      trait('restaurant', false, 'Cuisine', 'Simple momos & chai', 'Simple momos'),
+      trait('restaurant', false, 'Cuisine', 'Simple momos & chai', 'Momos & chai'),
     ],
     group: 'cozy',
     accommodation: 'chalet',
@@ -304,7 +311,7 @@ export const GLOBAL_PROPERTIES: StarterProperty[] = [
       trait('volume_up', false, 'Noise', 'Thin traditional walls', 'Thin walls'),
       trait('subway', true, 'Access', 'Subway & palaces close', 'Subway close'),
       trait('explore', true, 'To do', 'Craft alleys & tea', 'Craft alleys'),
-      trait('restaurant', true, 'Cuisine', 'Markets & royal bites', 'Street markets'),
+      trait('restaurant', true, 'Cuisine', 'Markets & royal bites', 'Night markets'),
     ],
     group: 'cozy',
     accommodation: 'cottage',
@@ -320,9 +327,9 @@ export const GLOBAL_PROPERTIES: StarterProperty[] = [
     img: IMG.farm,
     alt: 'Farm in Saba',
     traits: [
-      trait('volume_up', false, 'Noise', 'Early roosters & wind', 'Roosters'),
-      trait('flight', false, 'Access', 'Steep hill & small strip', 'Small airstrip'),
-      trait('explore', true, 'To do', 'Cloud-forest & dives', 'Cloud hikes'),
+      trait('volume_up', false, 'Noise', 'Early roosters & wind', 'Early roosters'),
+      trait('flight', false, 'Access', 'Steep hill & small strip', 'Steep hill'),
+      trait('explore', true, 'To do', 'Cloud-forest & dives', 'Cloud-forest'),
       trait('restaurant', true, 'Cuisine', 'Farm-to-table harvest', 'Farm harvest'),
     ],
     group: 'cozy',
@@ -341,7 +348,7 @@ export const GLOBAL_PROPERTIES: StarterProperty[] = [
     traits: [
       trait('volume_off', true, 'Noise', 'Gentle riverboats & reeds', 'Gentle river'),
       trait('directions_boat', false, 'Access', 'Felucca dock & river road', 'Felucca dock'),
-      trait('explore', true, 'To do', 'Temple ruins & felucca sails', 'Nile & temples'),
+      trait('explore', true, 'To do', 'Temple ruins & felucca sails', 'Temple sails'),
       trait('restaurant', true, 'Cuisine', 'Kushari & fresh flatbread', 'Kushari & bread'),
     ],
     group: 'exotic',
@@ -360,8 +367,8 @@ export const GLOBAL_PROPERTIES: StarterProperty[] = [
     traits: [
       trait('volume_up', false, 'Noise', 'Lively piazza & scooters', 'Lively piazza'),
       trait('directions_walk', true, 'Access', 'Walkable to town & train', 'Walkable town'),
-      trait('explore', true, 'To do', 'Markets, theater & coves', 'Markets & theater'),
-      trait('restaurant', true, 'Cuisine', 'Arancini, pizza & gelato', 'Pizza & gelato'),
+      trait('explore', true, 'To do', 'Markets, theater & coves', 'Markets & coves'),
+      trait('restaurant', true, 'Cuisine', 'Arancini, pizza & gelato', 'Arancini & pizza'),
     ],
     group: 'heritage',
     accommodation: 'riad',

@@ -7,10 +7,10 @@
 import { useState } from 'react';
 import { Button, Icon } from '../ui/bits';
 
-// The origin-story resort illustration from the join_desktop export (same
-// hosted-image pattern as the global starter properties in src/properties.ts).
-const RESORT_IMG =
-  'https://lh3.googleusercontent.com/aida/ALJJyrARDaTD5BbSBd4aslNQzZ_hySrrroo6xZsLnj6aUXf1Wf-Uq3eI_DBKLt4gLRKTrClr05q_8FDya1K0XIMKo3cDjHEXbTJI_sSvOfFRtAaiMI3kTxIQhxqJHuVicxV440ivfUmWn8tcXaiLpS_wJun58ft6qa4iSqtzySf-DbkI5d5P69T-987aUvHxLatGaQdQPqsrIH6lbBTa9XbXF2mziEgbuXdgGaCHteiV53tULA0xGZZ08ATAGd2vdeaoOVw9';
+// The origin-story resort panel image (join_desktop export). The export's
+// hosted URL is dead (Google sign-in wall), so this is the closest recovered
+// tropical scene — see scripts/extract-property-images.mjs for provenance.
+const RESORT_IMG = '/images/join-resort.jpg';
 
 const STORY_CHAT = [
   {
