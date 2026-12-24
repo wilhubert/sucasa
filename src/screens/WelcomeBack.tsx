@@ -87,7 +87,7 @@ export function WelcomeBack({
 
   return (
     <Page maxW="md:max-w-5xl">
-      <header className="flex items-center justify-between gap-gutter-md">
+      <header className="flex flex-wrap items-center justify-between gap-gutter-md">
         <div className="flex items-center gap-gutter-md min-w-0">
           <img
             src="/images/sucasa-logo.jpg"
@@ -98,7 +98,7 @@ export function WelcomeBack({
             <span className="font-body text-label-sm text-light-on-surface-variant">
               <span className="text-light-secondary">{state.groupName}</span> · Co-host group
             </span>
-            <h1 className="font-headline text-headline-lg text-light-on-surface">
+            <h1 className="font-headline text-headline-lg-mobile md:text-headline-lg text-light-on-surface">
               Welcome back, {playerName}
             </h1>
           </div>
@@ -112,7 +112,7 @@ export function WelcomeBack({
         </div>
       </header>
 
-      <main className="grid grid-cols-[1.15fr_1fr] gap-gutter-xl items-start">
+      <main className="flex flex-col gap-gutter-lg md:grid md:grid-cols-[1.15fr_1fr] md:gap-gutter-xl md:items-start">
         {/* Left: house-sitter recap */}
         <section className="rounded-xl bg-light-surface-container-lowest overflow-hidden shadow-sm border border-light-outline-variant/40">
           <div className="relative w-full aspect-[16/10]">
