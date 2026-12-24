@@ -44,13 +44,18 @@ export function generateArrivals(
   const scaled = cfg.arrivals.min + (target - cfg.arrivals.min) * group.demandMultiplier;
   const count = Math.max(1, Math.round(scaled));
   const guests: GeneratedGuest[] = [];
+  // One persona can appear at most once per day's arrivals, so a booking
+  // conflict is always between different guests (falls back to repeats only
+  // when the segment's persona pool is exhausted).
+  const usedPersonas = new Set<string>();
   for (let i = 0; i < count; i++) {
     if (i >= cfg.arrivals.min && !chance(rng, cfg.arrivals.extraChance)) continue;
     const segment = weightedPick(rng, arrivalWeights(cfg, home));
     const personaId =
       personas && personaRng
-        ? pickPersonaId(personas, personaRng, segment, home.accommodation)
+        ? pickPersonaId(personas, personaRng, segment, home.accommodation, usedPersonas)
         : undefined;
+    if (personaId) usedPersonas.add(personaId);
     guests.push({
       id: `d${day}-${home.id}-${i}`,
       segment,

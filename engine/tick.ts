@@ -268,6 +268,7 @@ export function playDay(
         requestDeclined: decision?.requestChoices?.[guest.id] === 'decline',
         viaCoHost: flags.viaCoHost ?? guest.viaCoHost,
         amenityIssuePenalty: amenityPenalty,
+        breakfast: decision?.serveBreakfast,
       });
       results.push(result);
       if (result.status !== 'success') return false;
@@ -370,6 +371,16 @@ export function playDay(
       turnoverCrunch = true;
     }
 
+    // Breakfast service: a flat per-guest cost for every stay hosted today.
+    if (decision?.serveBreakfast && staysToday > 0) {
+      spendTotal += spend(
+        s,
+        cfg.hosting.breakfast.costPerGuest * staysToday,
+        day,
+        `Breakfast service (${staysToday} guest${staysToday === 1 ? '' : 's'})`
+      );
+    }
+
     s.coHostAssists += coHostAssistsGained;
 
     const upkeep = Math.min(s.pot, group.upkeepPerDay);
@@ -385,6 +396,7 @@ export function playDay(
       ...(coHostAssistsGained !== 0 ? { coHostAssistsGained } : {}),
       ...(noiseStrikes !== 0 ? { noiseStrikes } : {}),
       ...(turnoverCrunch ? { turnoverCrunch: true } : {}),
+      ...(decision?.serveBreakfast && staysToday > 0 ? { breakfastServed: staysToday } : {}),
     });
   }
 

@@ -17,15 +17,22 @@ export function personaById(cfg: GameConfig, personaId?: string): PersonaRules['
  * Pick the persona behind an arrival: usually weighted by how well the
  * archetypes like this guesthouse, with a small off-type chance (~15%) that
  * books any same-segment persona regardless of house. Deterministic per rng.
+ *
+ * `exclude` keeps one persona from appearing twice in the same day's
+ * arrivals; when every same-segment persona is excluded the full pool is used
+ * (a repeat beats dropping the guest).
  */
 export function pickPersonaId(
   rules: PersonaRules,
   rng: Rng,
   segment: SegmentId,
-  accommodation: string
+  accommodation: string,
+  exclude?: ReadonlySet<string>
 ): string | undefined {
-  const pool = rules.guests.filter((g) => g.segment === segment);
-  if (pool.length === 0) return undefined;
+  const fullPool = rules.guests.filter((g) => g.segment === segment);
+  if (fullPool.length === 0) return undefined;
+  const pool = exclude ? fullPool.filter((g) => !exclude.has(g.id)) : fullPool;
+  if (pool.length === 0) return pickPersonaId(rules, rng, segment, accommodation);
   if (chance(rng, rules.offTypeChance)) {
     return pool[randomInt(rng, 0, pool.length)].id;
   }
@@ -70,7 +77,9 @@ const NO_FIT: PersonaFit = { mismatched: false, soothed: false, penalty: 0 };
 export function personaFit(
   cfg: GameConfig,
   home: HomeState,
-  personaId?: string
+  personaId?: string,
+  /** Extra soothe tags for the day, e.g. breakfast counting as 'food'. */
+  extraTags?: ReadonlySet<string>
 ): PersonaFit {
   const persona = personaById(cfg, personaId);
   if (!cfg.personas || !persona) return NO_FIT;
@@ -78,6 +87,7 @@ export function personaFit(
   const mismatched = weight < cfg.personas.mismatchWeightFloor;
   if (!mismatched) return { mismatched: false, soothed: false, penalty: 0 };
   const tags = homeSootheTags(cfg, home);
+  if (extraTags) for (const t of extraTags) tags.add(t);
   const soothed = persona.likes.some((like) => tags.has(like));
   return {
     mismatched: true,

@@ -61,7 +61,6 @@ export function Overview({
   onOpenHouse,
   onManage,
   onReviews,
-  onCoHostMap,
 }: {
   state: GameState;
   preview: DayPreview;
@@ -72,7 +71,6 @@ export function Overview({
   onOpenHouse: () => void;
   onManage: () => void;
   onReviews: () => void;
-  onCoHostMap: () => void;
 }) {
   const home = state.homes[0];
   const hospitality = hospitalityInfo(CONFIG, state.hospitalityXp);
@@ -141,7 +139,6 @@ export function Overview({
           actions={{
             onHome: () => {},
             onManage,
-            onCoHosts: onCoHostMap,
             onReviews,
           }}
           className="hidden md:inline-flex shrink-0"
@@ -170,16 +167,6 @@ export function Overview({
             <span className="absolute md:static -top-1 -right-1 w-4 h-4 md:w-auto md:h-auto rounded-full bg-light-secondary md:bg-light-secondary-container md:px-1.5 md:py-0.5 text-light-on-secondary md:text-light-on-secondary-container font-mono text-[10px] md:text-mono-sm leading-none md:leading-normal flex items-center justify-center tabular-nums">
               {postcards.length}
             </span>
-          </button>
-
-          {/* World map (mobile icon button; desktop lives in the nav pill) */}
-          <button
-            type="button"
-            aria-label="Open world map"
-            onClick={onCoHostMap}
-            className="md:hidden inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-surface-container-lowest text-light-tertiary shadow-sm border border-light-outline-variant/60 hover:bg-light-surface-container transition-colors duration-state-change"
-          >
-            <Icon name="public" />
           </button>
 
           <Button variant="tertiary" onClick={copyInvite} className="hidden md:inline-flex">
@@ -525,7 +512,6 @@ export function Overview({
         actions={{
           onHome: () => {},
           onManage,
-          onCoHosts: onCoHostMap,
           onReviews,
         }}
       />

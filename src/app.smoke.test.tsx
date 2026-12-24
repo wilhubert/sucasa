@@ -4,7 +4,7 @@
 // overview — and checks each screen renders its headline content.
 
 import { afterEach, describe, expect, it } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import App from './App';
 import { GAME_CONFIG } from './data/guests';
 import { createGame } from '../engine/tick';
@@ -84,60 +84,6 @@ describe('app flow', () => {
     fireEvent.click(screen.getByRole('button', { name: /Close/i }));
     expect(screen.getByRole('heading', { name: /Guesthouses/i })).toBeTruthy();
     expect(screen.getByRole('button', { name: /Copy link/i })).toBeTruthy();
-
-    // Co-host map reachable from overview
-    fireEvent.click(screen.getByRole('button', { name: /World map/i }));
-    expect(screen.getByText('Your co-hosts across the world')).toBeTruthy();
-  });
-
-  it('waves at a friend and remembers it', () => {
-    render(<App />);
-    onboard();
-    // Waves live on the co-host map, reachable from the guesthouse's overview.
-    fireEvent.click(screen.getByRole('button', { name: /Back to overview/i }));
-    fireEvent.click(screen.getByRole('button', { name: /World map/i }));
-
-    fireEvent.click(screen.getByRole('button', { name: /Send a wave to Maya/i }));
-    expect(screen.getByText('Waved to Maya!')).toBeTruthy();
-    expect(screen.getByText('Saw your wave! Lantern glowing')).toBeTruthy();
-    expect(JSON.parse(localStorage.getItem('sucasa-waves-v1') ?? '[]')).toContain('maya');
-  });
-
-  it('moves the home base and rewrites arcs and unlocks', async () => {
-    render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: /Join the group/i }));
-    fireEvent.click(screen.getByRole('button', { name: /Choose Passenger Bus/i }));
-    fireEvent.click(screen.getByRole('button', { name: /Open your doors/i }));
-    fireEvent.click(screen.getByRole('button', { name: /Back to overview/i }));
-    fireEvent.click(screen.getByRole('button', { name: /World map/i }));
-
-    // Co-host map: default Portland + canal side feel.
-    const firstPath = document.querySelector('svg[viewBox="0 0 400 300"] path');
-    expect(firstPath?.getAttribute('d')).toMatch(/^M 76 102 Q 148 52 220 87$/);
-
-    // Switching the city moves the arc start and the unlock list.
-    fireEvent.change(screen.getByLabelText('Home base city'), {
-      target: { value: 'Austin' },
-    });
-    expect(firstPath?.getAttribute('d')).toMatch(/^M 92 123 Q 148 52 220 87$/);
-    expect(screen.getByText('Terracotta Loft')).toBeTruthy();
-
-    // The GPS button drops the pin on the player's real position: a Utrecht
-    // fix snaps to Maya's exact city pin, label and time zone.
-    Object.defineProperty(window.navigator, 'geolocation', {
-      value: {
-        getCurrentPosition: (ok: (p: { coords: { latitude: number; longitude: number } }) => void) =>
-          ok({ coords: { latitude: 52.09, longitude: 5.12 } }),
-      },
-      configurable: true,
-    });
-    fireEvent.click(screen.getByRole('button', { name: /Use my location/i }));
-    await waitFor(() =>
-      expect(firstPath?.getAttribute('d')).toMatch(/^M 220 87 Q 148 52 220 87$/)
-    );
-    expect(screen.getByRole('button', { name: 'Your pin in Utrecht' })).toBeTruthy();
-    expect((screen.getByLabelText('Home base city') as HTMLSelectElement).value).toBe('Utrecht');
-    Reflect.deleteProperty(window.navigator, 'geolocation');
   });
 
   it('turns an arriving guest away before the day ends', () => {
@@ -207,15 +153,11 @@ describe('app flow', () => {
     expect(screen.getByText(/their slot is open for the day/i)).toBeTruthy();
     expect(screen.getByText(/Co-host standby/i)).toBeTruthy();
 
-    // Answer on the world map before doors open.
-    fireEvent.click(screen.getByRole('button', { name: /Back to overview/i }));
-    fireEvent.click(screen.getByRole('button', { name: /World map/i }));
+    // The standby card lives on the guesthouse page: answer before doors open.
     expect(screen.getByText(/is overbooked/i)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Take them in/i }));
     expect(screen.getByText(/Referral accepted/i)).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: /Back to your guesthouse/i }));
-    fireEvent.click(screen.getByRole('button', { name: /Open your guesthouse/i }));
     fireEvent.click(screen.getByRole('button', { name: /Welcome guests/i }));
     expect(screen.getByText(/Good night, Sam/i)).toBeTruthy();
     // The co-host's wellness guest (Yuna) filled the freed slot.

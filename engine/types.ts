@@ -57,6 +57,8 @@ export interface ReviewBreakdown {
   amenityIssue?: number;
   /** Score penalty for declining the guest's overlapping-time request. */
   request?: number;
+  /** Score bonus from serving breakfast that day. */
+  breakfast?: number;
   total: number;
 }
 
@@ -166,6 +168,8 @@ export interface HomeDayLog {
   noiseStrikes?: number;
   /** Overlapping times were accepted on a multi-stay day (turnover crunch). */
   turnoverCrunch?: boolean;
+  /** Guests served breakfast today (cost is in the pot ledger). */
+  breakfastServed?: number;
 }
 
 export interface DayLog {
@@ -265,6 +269,8 @@ export interface HomeDecisions {
   actions: { id: ActionId; stat?: UpgradeStat }[];
   /** Whether the member welcomed guests today (false = deliberately closed). */
   welcome: boolean;
+  /** Serve breakfast: a per-guest cost for happier reviews that day. */
+  serveBreakfast?: boolean;
   /** Arrival ids the member turned away; those guests book elsewhere. */
   declinedGuestIds?: string[];
   /** Explicit responses to open challenges; unanswered ones resolve by default. */

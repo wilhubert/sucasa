@@ -322,3 +322,40 @@ describe('turning guests away (per-arrival refusal)', () => {
     expect(played.log.homes[0].refusedFame).toBe(0);
   });
 });
+
+describe('breakfast service', () => {
+  it('charges per hosted guest, logs the service and keeps reviews happier', () => {
+    const base = newGame(7);
+    const plain = playDay(base, welcome, cfg);
+    const fed = playDay(base, [{ ...welcome[0], serveBreakfast: true }], cfg);
+
+    const stays = plain.log.homes[0].results.filter((r) => r.status === 'success');
+    expect(stays.length).toBeGreaterThan(0);
+
+    // Pot difference is exactly the per-guest cost; the ledger names it.
+    expect(fed.state.pot).toBe(
+      plain.state.pot - cfg.hosting.breakfast.costPerGuest * stays.length
+    );
+    expect(fed.log.homes[0].breakfastServed).toBe(stays.length);
+    expect(
+      fed.state.ledger.some((e) => e.label.startsWith('Breakfast service'))
+    ).toBe(true);
+
+    // Every served review carries the breakfast bonus.
+    const fedReviews = fed.log.homes[0].results.filter((r) => r.review);
+    expect(fedReviews.length).toBe(stays.length);
+    for (const r of fedReviews) {
+      expect(r.review!.breakdown.breakfast).toBe(cfg.hosting.breakfast.reviewBonus);
+    }
+  });
+
+  it('costs nothing on a day without guests', () => {
+    // Seed 3 with a rate far above every budget: nobody books.
+    const base = newGame(3);
+    base.homes[0].rate = 999;
+    const plain = playDay(base, welcome, cfg);
+    const fed = playDay(base, [{ ...welcome[0], serveBreakfast: true }], cfg);
+    expect(fed.state.pot).toBe(plain.state.pot);
+    expect(fed.log.homes[0].breakfastServed).toBeUndefined();
+  });
+});

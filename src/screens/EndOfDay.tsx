@@ -32,11 +32,46 @@ function explainBlocker(blocker: string): string {
 
 function explainNoStay(result: StayResult, rate: number): string {
   if (result.status === 'skipped') {
-    return `Your $${rate} nightly rate was above their budget that day.`;
+    // Soft on purpose: the player's own rate is the lever, the guest's exact
+    // budget stays hidden (you set the price, guests respond).
+    return `No booking: your $${rate} rate was more than they wanted to spend.`;
   }
   if (!result.reason) return 'They moved on without saying why.';
   const explained = result.reason.split('; ').map(explainBlocker).join(' and ');
   return `No booking: ${explained}.`;
+}
+
+/**
+ * The day's pricing signal, in real-host terms: what your rate did to demand.
+ * Walk-aways split into price walks (skipped or "too cheap to be true") and
+ * quality walks (blockers the player can fix); the signal names the lever
+ * without ever revealing a guest's budget.
+ */
+function pricingSignal(
+  rate: number,
+  guests: number,
+  priceWalks: number,
+  qualityWalks: number,
+  slotsOpen: number
+): string {
+  const guestWord = guests === 1 ? 'guest' : 'guests';
+  if (priceWalks === 0 && qualityWalks === 0) {
+    return guests > 0
+      ? `Your $${rate} rate did the talking — everyone who knocked booked.`
+      : '';
+  }
+  if (priceWalks === 0) {
+    return guests > 0
+      ? `${guests} ${guestWord} booked at $${rate} — the ones who walked went over your home's condition, not the price.`
+      : `No bookings today, and the price wasn't the problem — guests walked over your home's condition. Cleaning or comforts might win them over.`;
+  }
+  if (guests > 0) {
+    const openHint = slotsOpen > 0 ? ` A softer rate might have filled the ${slotsOpen === 1 ? 'empty slot' : `${slotsOpen} empty slots`}.` : '';
+    return `${guests} ${guestWord} booked at $${rate}, but ${priceWalks} walked away over the price.${openHint}`;
+  }
+  return qualityWalks > 0
+    ? `No bookings at $${rate} — some guests walked over the price, others over your home's condition.`
+    : `Nobody bit at $${rate} today — every walk-away was about the price. A softer rate might fill the slot tomorrow.`;
 }
 
 export function EndOfDay({
@@ -66,6 +101,13 @@ export function EndOfDay({
 
   const guests = homeLog?.results.filter((r) => r.status === 'success').length ?? 0;
   const noStays = homeLog?.results.filter((r) => r.status !== 'success') ?? [];
+  // Demand split for the pricing signal: price walks vs fixable-quality walks.
+  const priceWalks = noStays.filter(
+    (r) => r.status === 'skipped' || (r.reason ?? '').includes('price looks too good to be true')
+  ).length;
+  const qualityWalks = noStays.length - priceWalks;
+  const slots = home.rooms + 1;
+  const signal = pricingSignal(home.rate, guests, priceWalks, qualityWalks, slots - guests);
   const tomorrowEvent = CONFIG.events[preview.eventId];
   const houseTitle =
     starterTitle ??
@@ -105,8 +147,9 @@ export function EndOfDay({
             <h2 className="font-headline text-headline-md text-light-on-surface">Today's recap</h2>
             <div className="grid grid-cols-3 gap-gutter-sm md:gap-gutter-md">
               <div className="rounded-lg bg-light-surface-container-low p-gutter-sm md:p-gutter-md text-center">
-                <div className="font-mono text-mono-md text-light-on-surface tabular-nums">
+                <div className="flex items-center justify-center gap-1 font-mono text-mono-md text-light-on-surface tabular-nums">
                   {guests}
+                  <span aria-hidden="true">👫</span>
                 </div>
                 <div className="font-body text-label-sm text-light-on-surface-variant">
                   <span className="md:hidden">Guests</span>
@@ -114,8 +157,9 @@ export function EndOfDay({
                 </div>
               </div>
               <div className="rounded-lg bg-light-surface-container-low p-gutter-sm md:p-gutter-md text-center">
-                <div className="font-mono text-mono-md text-success tabular-nums">
+                <div className="flex items-center justify-center gap-1 font-mono text-mono-md text-success tabular-nums">
                   +{homeLog?.income ?? 0}
+                  <span aria-hidden="true">🪙</span>
                 </div>
                 <div className="font-body text-label-sm text-light-on-surface-variant">
                   <span className="md:hidden">Coins</span>
@@ -123,20 +167,43 @@ export function EndOfDay({
                 </div>
               </div>
               <div className="rounded-lg bg-light-surface-container-low p-gutter-sm md:p-gutter-md text-center">
-                <div className="font-mono text-mono-md text-light-primary tabular-nums">
+                <div className="flex items-center justify-center gap-1 font-mono text-mono-md text-light-primary tabular-nums">
                   {ratingLabel}
+                  <span aria-hidden="true">⭐</span>
                 </div>
                 <div className="font-body text-label-sm text-light-on-surface-variant">
                   Rating
                 </div>
               </div>
             </div>
+            {/* The day's pricing signal: what your rate did to demand. */}
+            {signal && (
+              <div className="flex items-start gap-gutter-sm rounded-lg bg-light-secondary-container/45 p-gutter-md border border-light-primary/20">
+                <Icon name="insights" className="text-light-primary mt-0.5 shrink-0" />
+                <div className="min-w-0">
+                  <span className="font-body text-label-sm text-light-on-surface">
+                    Pricing signal
+                  </span>
+                  <p className="font-body text-body-sm text-light-on-surface-variant text-pretty">
+                    {signal}
+                  </p>
+                </div>
+              </div>
+            )}
             {/* Log-driven day flags (not in the design export; engine wiring). */}
             {((homeLog?.coHostAssistsGained ?? 0) > 0 ||
               (homeLog?.noiseStrikes ?? 0) > 0 ||
               homeLog?.turnoverCrunch ||
+              (homeLog?.breakfastServed ?? 0) > 0 ||
               state.coHostAssists > 0) && (
               <div className="flex flex-wrap gap-gutter-xs">
+                {(homeLog?.breakfastServed ?? 0) > 0 && (
+                  <span className="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-secondary-container text-light-on-secondary-container font-body text-label-sm">
+                    <Icon name="bakery_dining" className="text-sm" />
+                    Breakfast served to {homeLog!.breakfastServed}{' '}
+                    {homeLog!.breakfastServed === 1 ? 'guest' : 'guests'} — happier reviews
+                  </span>
+                )}
                 {(homeLog?.coHostAssistsGained ?? 0) > 0 && (
                   <span className="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-secondary-container text-light-on-secondary-container font-body text-label-sm">
                     <Icon name="volunteer_activism" className="text-sm" />

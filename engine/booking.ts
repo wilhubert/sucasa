@@ -106,11 +106,17 @@ export function planBookingDay(
       // Co-host standby: an overbooked co-host offers a waitlisted guest.
       const referralRng = rngFor(seed, 'referral', day, home.id);
       if (chance(referralRng, cfg.booking.referral.chance)) {
-        const pool = cfg.personas!.guests.filter((g) =>
-          cfg.booking.referral.archetypePool.includes(g.archetype ?? '')
+        const arrivalPersonas = new Set(
+          decorated.flatMap((g) => (g.personaId ? [g.personaId] : []))
         );
-        if (pool.length > 0) {
-          const weighted = pool
+        const archetypeFilter = (g: NonNullable<typeof cfg.personas>['guests'][number]) =>
+          cfg.booking.referral.archetypePool.includes(g.archetype ?? '');
+        const pool = cfg.personas!.guests.filter(archetypeFilter);
+        // The standby guest should not be someone already at the door today.
+        const fresh = pool.filter((g) => !arrivalPersonas.has(g.id));
+        const candidates = fresh.length > 0 ? fresh : pool;
+        if (candidates.length > 0) {
+          const weighted = candidates
             .map((g) => ({ id: g.id, weight: Math.max(0.1, g.houses[home.accommodation] ?? 0) }));
           const personaId = weightedPick(referralRng, weighted);
           const persona = pool.find((g) => g.id === personaId)!;

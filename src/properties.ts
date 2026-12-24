@@ -5,10 +5,9 @@
 //
 // Card images are served locally from public/images/properties/: the design
 // exports link them as hosted googleusercontent URLs that no longer resolve
-// (they now redirect to a Google sign-in page). The photos were recovered from
-// the rendered roster screenshot in design-screens/.../images/property-cards/
-// via scripts/extract-property-images.mjs; bus.jpg is the export's own
-// embedded base64 copy.
+// (they now redirect to a Google sign-in page). The real per-property photos
+// live in design-screens/.../images/property-cards/images/<property>/ and were
+// resized (832px wide, JPEG q80) into public/images/properties/<key>.jpg.
 //
 // Each card also maps onto an engine group + accommodation + location preset,
 // so the engine keeps playing the way it always has (types in a group play

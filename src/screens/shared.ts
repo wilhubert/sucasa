@@ -17,4 +17,6 @@ export interface Pending {
   amenityIssue?: 'rush' | 'absorb' | 'cohost';
   /** Accept the overbooked co-host's waitlisted guest into the open slot. */
   acceptReferral: boolean;
+  /** Serve breakfast today: per-guest cost, happier reviews. */
+  serveBreakfast: boolean;
 }

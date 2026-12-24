@@ -39,6 +39,8 @@ export interface BookingScoreAdjust {
   amenityIssue?: number;
   /** Declined overlapping-time request penalty. */
   request?: number;
+  /** Breakfast was served: flat review bonus. */
+  breakfast?: number;
 }
 
 export function scoreReview(
@@ -71,10 +73,11 @@ export function scoreReview(
   const criticAdj = adjust?.critic ?? 0;
   const amenityAdj = adjust?.amenityIssue ?? 0;
   const requestAdj = adjust?.request ?? 0;
+  const breakfastAdj = adjust?.breakfast ?? 0;
 
   const raw =
     cfg.review.base + cleanliness + comfort + amenityPart + noisePart + priceValue + suspicion -
-    personaPenalty + criticAdj + amenityAdj + requestAdj;
+    personaPenalty + criticAdj + amenityAdj + requestAdj + breakfastAdj;
   const score = Math.max(cfg.review.clamp.min, Math.min(cfg.review.clamp.max, raw));
 
   return {
@@ -90,6 +93,7 @@ export function scoreReview(
       ...(criticAdj !== 0 ? { critic: criticAdj } : {}),
       ...(amenityAdj !== 0 ? { amenityIssue: amenityAdj } : {}),
       ...(requestAdj !== 0 ? { request: requestAdj } : {}),
+      ...(breakfastAdj !== 0 ? { breakfast: breakfastAdj } : {}),
       total: score,
     },
   };

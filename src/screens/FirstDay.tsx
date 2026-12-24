@@ -1,7 +1,9 @@
 // First day (design: first_day_mobile + first_day_desktop). Guided three-step
 // opening: set your opening price, welcome your first guest (accept / pass to
-// a co-host / turn away) and send your opening postcard. The "Open your
-// doors" CTA is the only engine interaction: it calls onDone(rate).
+// a co-host / turn away) and send your opening postcard. The co-host note and
+// host playbook open as pop-up feature tips on arrival (note first, then the
+// playbook); the tiles re-open them. The "Open your doors" CTA is the only
+// engine interaction: it calls onDone(rate).
 
 import { useState } from 'react';
 import type { DayPreview, GameState } from '../../engine/types';
@@ -32,6 +34,8 @@ export function FirstDay({
   const [passedTo, setPassedTo] = useState('');
   const [postcardSent, setPostcardSent] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
+  // Feature tips open on arrival: the co-host note first, then the playbook.
+  const [infoOpen, setInfoOpen] = useState<'note' | 'rules' | null>('note');
 
   const checkIn = preview.arrivals.find((a) => a.fits && !a.cancelled) ?? preview.arrivals[0];
   const checkInPersona = guestById(checkIn?.personaId);
@@ -149,71 +153,50 @@ export function FirstDay({
             </div>
           </div>
 
-          {/* Note from Maya & Mateo */}
-          <article className="rounded-xl bg-light-surface-container-lowest p-gutter-md md:p-gutter-lg shadow-sm border border-light-outline-variant/40 flex flex-col gap-gutter-xs">
-            <div className="flex items-center justify-between gap-gutter-sm">
-              <div className="flex items-center gap-gutter-sm">
-                <div className="flex -space-x-2 shrink-0">
-                  <span className="w-8 h-8 rounded-full bg-light-secondary-container text-light-on-secondary-container border-2 border-light-surface-container-lowest flex items-center justify-center font-body text-label-sm font-bold">
-                    {maya.name[0]}
-                  </span>
-                  <span className="w-8 h-8 rounded-full bg-light-tertiary-container text-light-on-tertiary-container border-2 border-light-surface-container-lowest flex items-center justify-center font-body text-label-sm font-bold">
-                    {mateo.name[0]}
-                  </span>
-                </div>
-                <div>
-                  <h2 className="font-body text-title-md text-light-on-surface">
-                    Note from {maya.name} &amp; {mateo.name}
-                  </h2>
-                  <p className="font-body text-label-sm text-light-secondary">
-                    BAMs Hotels co-hosts
-                  </p>
-                </div>
-              </div>
-              <Icon name="waving_hand" className="text-light-primary" />
-            </div>
-            <p className="font-body text-body-sm text-light-on-surface-variant text-pretty">
-              Welcome to the group, {playerName}! Your {houseTitle} is parked and ready. Finish
-              these three quick steps to set your opening rate, greet your first guest, and let
-              your co-hosts know you’re open.
-            </p>
-          </article>
-
-          {/* Rules & strategies */}
-          <article className="rounded-xl bg-light-surface-container-lowest p-gutter-md md:p-gutter-lg shadow-sm border border-light-outline-variant/40 flex flex-col gap-gutter-sm">
-            <div className="flex items-center justify-between gap-gutter-sm">
-              <h2 className="font-body text-title-md text-light-on-surface">
-                Rules &amp; strategies
-              </h2>
-              <span className="px-gutter-sm py-0.5 rounded-full bg-light-secondary-container text-light-on-secondary-container font-body text-label-sm shrink-0">
-                Host playbook
+          {/* Note from Maya & Mateo (opens a popup with the full note) */}
+          <button
+            type="button"
+            onClick={() => setInfoOpen('note')}
+            className="rounded-xl bg-light-surface-container-lowest p-gutter-md shadow-sm border border-light-outline-variant/40 flex items-center gap-gutter-sm text-left hover:bg-light-surface-container-low transition-colors"
+          >
+            <div className="flex -space-x-2 shrink-0">
+              <span className="w-8 h-8 rounded-full bg-light-secondary-container text-light-on-secondary-container border-2 border-light-surface-container-lowest flex items-center justify-center font-body text-label-sm font-bold">
+                {maya.name[0]}
+              </span>
+              <span className="w-8 h-8 rounded-full bg-light-tertiary-container text-light-on-tertiary-container border-2 border-light-surface-container-lowest flex items-center justify-center font-body text-label-sm font-bold">
+                {mateo.name[0]}
               </span>
             </div>
-            <ul className="flex flex-col gap-gutter-xs">
-              <li className="flex items-start gap-gutter-xs">
-                <Icon name="payments" className="text-base text-light-primary shrink-0 mt-0.5" />
-                <p className="font-body text-body-sm text-light-on-surface-variant text-pretty">
-                  <strong className="text-light-on-surface">Price for momentum:</strong> Lower
-                  opening rates fill your slot fast; raise your price once your reviews climb.
-                </p>
-              </li>
-              <li className="flex items-start gap-gutter-xs">
-                <Icon name="swap_horiz" className="text-base text-light-primary shrink-0 mt-0.5" />
-                <p className="font-body text-body-sm text-light-on-surface-variant text-pretty">
-                  <strong className="text-light-on-surface">Pass misfits to co-hosts:</strong>{' '}
-                  Turning away costs fame—pass travelers to {maya.name} or {mateo.name} when their
-                  home fits better (+1 assist, 0 fame cost).
-                </p>
-              </li>
-              <li className="flex items-start gap-gutter-xs">
-                <Icon name="auto_awesome" className="text-base text-light-primary shrink-0 mt-0.5" />
-                <p className="font-body text-body-sm text-light-on-surface-variant text-pretty">
-                  <strong className="text-light-on-surface">Reinvest in your home:</strong> Happy
-                  stays earn $ and ratings to unlock new guest slots and rarer travelers.
-                </p>
-              </li>
-            </ul>
-          </article>
+            <div className="min-w-0 flex-1">
+              <h2 className="font-body text-title-md text-light-on-surface truncate">
+                Note from {maya.name} &amp; {mateo.name}
+              </h2>
+              <p className="font-body text-label-sm text-light-secondary truncate">
+                BAMs Hotels co-hosts · tap to read
+              </p>
+            </div>
+            <Icon name="chevron_right" className="text-light-primary shrink-0" />
+          </button>
+
+          {/* Rules & strategies (opens a popup with the host playbook) */}
+          <button
+            type="button"
+            onClick={() => setInfoOpen('rules')}
+            className="rounded-xl bg-light-surface-container-lowest p-gutter-md shadow-sm border border-light-outline-variant/40 flex items-center gap-gutter-sm text-left hover:bg-light-surface-container-low transition-colors"
+          >
+            <span className="w-8 h-8 rounded-full bg-light-secondary-container text-light-on-secondary-container flex items-center justify-center shrink-0">
+              <Icon name="menu_book" className="text-base text-light-on-secondary-container" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <h2 className="font-body text-title-md text-light-on-surface truncate">
+                Rules &amp; strategies
+              </h2>
+              <p className="font-body text-label-sm text-light-secondary truncate">
+                Host playbook · tap to read
+              </p>
+            </div>
+            <Icon name="chevron_right" className="text-light-primary shrink-0" />
+          </button>
         </section>
 
         {/* Right (desktop): your first three steps + primary CTA */}
@@ -351,6 +334,128 @@ export function FirstDay({
           </div>
         </section>
       </main>
+
+      {/* Note from co-hosts / Host playbook popup */}
+      {infoOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-light-on-surface/40 backdrop-blur-[2px] flex items-center justify-center p-gutter-md"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setInfoOpen(null);
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="first-day-info-title"
+            className="bg-light-surface-container-lowest rounded-2xl border border-light-outline-variant/60 shadow-xl max-w-sm md:max-w-md w-full p-gutter-lg flex flex-col gap-gutter-md"
+          >
+            {infoOpen === 'note' ? (
+              <>
+                <div className="flex items-start justify-between gap-gutter-sm">
+                  <div className="flex items-center gap-gutter-sm min-w-0">
+                    <div className="flex -space-x-2 shrink-0">
+                      <span className="w-8 h-8 rounded-full bg-light-secondary-container text-light-on-secondary-container border-2 border-light-surface-container-lowest flex items-center justify-center font-body text-label-sm font-bold">
+                        {maya.name[0]}
+                      </span>
+                      <span className="w-8 h-8 rounded-full bg-light-tertiary-container text-light-on-tertiary-container border-2 border-light-surface-container-lowest flex items-center justify-center font-body text-label-sm font-bold">
+                        {mateo.name[0]}
+                      </span>
+                    </div>
+                    <div className="min-w-0">
+                      <h3
+                        id="first-day-info-title"
+                        className="font-body text-title-md text-light-on-surface truncate"
+                      >
+                        Note from {maya.name} &amp; {mateo.name}
+                      </h3>
+                      <p className="font-body text-label-sm text-light-secondary">
+                        BAMs Hotels co-hosts
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    aria-label="Close"
+                    onClick={() => setInfoOpen(null)}
+                    className="w-8 h-8 rounded-full flex items-center justify-center text-light-on-surface-variant hover:bg-light-surface-container transition-colors shrink-0"
+                  >
+                    <Icon name="close" className="text-[20px]" />
+                  </button>
+                </div>
+                <p className="font-body text-body-sm text-light-on-surface-variant text-pretty">
+                  Welcome to the group, {playerName}! Your {houseTitle} is parked and ready. Finish
+                  these three quick steps to set your opening rate, greet your first guest, and let
+                  your co-hosts know you’re open.
+                </p>
+                <div className="flex justify-end pt-gutter-xs border-t border-light-outline-variant/40">
+                  <button
+                    type="button"
+                    onClick={() => setInfoOpen('rules')}
+                    className="px-gutter-md py-1.5 rounded-full border border-light-primary/20 bg-light-secondary-container text-light-on-secondary-container font-body text-label-sm hover:bg-light-primary hover:text-light-on-primary transition-colors"
+                  >
+                    Next: Rules &amp; strategies
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="flex items-start justify-between gap-gutter-sm">
+                  <div className="min-w-0">
+                    <h3
+                      id="first-day-info-title"
+                      className="font-body text-title-md text-light-on-surface"
+                    >
+                      Rules &amp; strategies
+                    </h3>
+                    <p className="font-body text-label-sm text-light-secondary">Host playbook</p>
+                  </div>
+                  <button
+                    type="button"
+                    aria-label="Close"
+                    onClick={() => setInfoOpen(null)}
+                    className="w-8 h-8 rounded-full flex items-center justify-center text-light-on-surface-variant hover:bg-light-surface-container transition-colors shrink-0"
+                  >
+                    <Icon name="close" className="text-[20px]" />
+                  </button>
+                </div>
+                <ul className="flex flex-col gap-gutter-sm">
+                  <li className="flex items-start gap-gutter-xs">
+                    <Icon name="payments" className="text-base text-light-primary shrink-0 mt-0.5" />
+                    <p className="font-body text-body-sm text-light-on-surface-variant text-pretty">
+                      <strong className="text-light-on-surface">Price for momentum:</strong> Lower
+                      opening rates fill your slot fast; raise your price once your reviews climb.
+                    </p>
+                  </li>
+                  <li className="flex items-start gap-gutter-xs">
+                    <Icon name="swap_horiz" className="text-base text-light-primary shrink-0 mt-0.5" />
+                    <p className="font-body text-body-sm text-light-on-surface-variant text-pretty">
+                      <strong className="text-light-on-surface">Pass misfits to co-hosts:</strong>{' '}
+                      Turning away costs fame—pass travelers to {maya.name} or {mateo.name} when
+                      their home fits better (+1 assist, 0 fame cost).
+                    </p>
+                  </li>
+                  <li className="flex items-start gap-gutter-xs">
+                    <Icon name="auto_awesome" className="text-base text-light-primary shrink-0 mt-0.5" />
+                    <p className="font-body text-body-sm text-light-on-surface-variant text-pretty">
+                      <strong className="text-light-on-surface">Reinvest in your home:</strong>{' '}
+                      Happy stays earn $ and ratings to unlock new guest slots and rarer travelers.
+                    </p>
+                  </li>
+                </ul>
+                <div className="flex justify-end pt-gutter-xs border-t border-light-outline-variant/40">
+                  <button
+                    type="button"
+                    onClick={() => setInfoOpen(null)}
+                    className="px-gutter-md py-1.5 rounded-full border border-light-primary/20 bg-light-secondary-container text-light-on-secondary-container font-body text-label-sm hover:bg-light-primary hover:text-light-on-primary transition-colors"
+                  >
+                    Got it
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Turn away / Pass along popup */}
       {modalOpen && checkIn && checkInPersona && (

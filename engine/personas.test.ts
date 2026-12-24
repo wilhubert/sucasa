@@ -262,6 +262,75 @@ describe('arrival generation with personas', () => {
     const p = previewArrivals(CONFIG, 99, 2, makeHome());
     expect(p.every((g) => g.personaId === undefined)).toBe(true);
   });
+
+  it('never repeats a persona within one day when the pool allows it', () => {
+    // A fat registry for every segment, so repeats can always be avoided.
+    const segments = Object.keys(CONFIG.segments) as SegmentId[];
+    const many: PersonaRules['guests'] = segments.flatMap((segment) =>
+      Array.from({ length: 20 }, (_, i) => ({
+        id: `${segment}${i}`,
+        segment,
+        houses: { loft: 5 },
+        likes: [],
+      }))
+    );
+    const cfg = cfgWith(rules({ guests: many }));
+    for (let seed = 1; seed <= 40; seed++) {
+      for (let day = 1; day <= 3; day++) {
+        const ids = generateArrivals(cfg, seed, day, makeHome())
+          .map((g) => g.personaId)
+          .filter((id): id is string => !!id);
+        expect(new Set(ids).size, `seed ${seed} day ${day}`).toBe(ids.length);
+      }
+    }
+  });
+
+  it('falls back to repeats only when the segment pool is exhausted', () => {
+    const rng = rngFor(1, 'persona', 1, 'home-1');
+    const r = rules(); // only quiet1 and city1 are couples
+    const used = new Set(['quiet1', 'city1']);
+    const pick = pickPersonaId(r, rng, 'couple', 'loft', used);
+    expect(pick).toBeDefined(); // pool exhausted: a repeat beats no guest
+    expect(['quiet1', 'city1']).toContain(pick);
+  });
+});
+
+describe('breakfast service', () => {
+  it('soothes food-loving off-type guests when breakfast is served', () => {
+    const cfg = cfgWith(rules());
+    // fam1 (likes food) only likes manor wings; a loft stay is off-type.
+    const home = makeHome({ accommodation: 'loft' });
+    const fitOff = personaFit(cfg, home, 'fam1');
+    expect(fitOff.mismatched).toBe(true);
+    expect(fitOff.soothed).toBe(false);
+    expect(fitOff.penalty).toBe(CONFIG.personas!.mismatchScorePenalty);
+
+    const fitFed = personaFit(cfg, home, 'fam1', new Set([CONFIG.hosting.breakfast.sootheTag]));
+    expect(fitFed.mismatched).toBe(true);
+    expect(fitFed.soothed).toBe(true);
+    expect(fitFed.penalty).toBe(0);
+  });
+
+  it('adds the configured review bonus to every served stay', () => {
+    const cfg = cfgWith(rules());
+    const home = makeHome();
+    const input = {
+      seed: 1,
+      day: 1,
+      home,
+      segment: 'couple' as SegmentId,
+      eventId: 'quietSeason' as const,
+      personaId: 'city1',
+    };
+    const plain = attemptStay(cfg, input);
+    const fed = attemptStay(cfg, { ...input, breakfast: true });
+    expect(plain.review!.breakdown.breakfast).toBeUndefined();
+    expect(fed.review!.breakdown.breakfast).toBe(CONFIG.hosting.breakfast.reviewBonus);
+    expect(fed.review!.score).toBeCloseTo(
+      plain.review!.score + CONFIG.hosting.breakfast.reviewBonus,
+      10
+    );
+  });
 });
 
 describe('playDay with personas', () => {

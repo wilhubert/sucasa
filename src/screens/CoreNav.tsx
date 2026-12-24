@@ -6,19 +6,17 @@
 import type { ReactNode } from 'react';
 import { Icon } from '../ui/bits';
 
-export type CoreNavItem = 'home' | 'manage' | 'cohosts' | 'reviews';
+export type CoreNavItem = 'home' | 'manage' | 'reviews';
 
 export interface CoreNavActions {
   onHome: () => void;
   onManage: () => void;
-  onCoHosts: () => void;
   onReviews: () => void;
 }
 
 const ITEMS: { id: CoreNavItem; label: string; icon: string; action: keyof CoreNavActions }[] = [
   { id: 'home', label: 'Home', icon: 'home', action: 'onHome' },
   { id: 'manage', label: 'Manage', icon: 'tune', action: 'onManage' },
-  { id: 'cohosts', label: 'Co-hosts', icon: 'public', action: 'onCoHosts' },
   { id: 'reviews', label: 'Reviews', icon: 'star', action: 'onReviews' },
 ];
 
@@ -80,7 +78,7 @@ export function CoreBottomNav({
       aria-label="Core loop navigation"
       className="md:hidden shrink-0 z-30 w-full max-w-md mx-auto bg-light-surface-container-lowest/95 backdrop-blur-md border-t border-light-outline-variant/60 px-gutter-sm py-gutter-xs"
     >
-      <div className="grid grid-cols-4 gap-gutter-xs">
+      <div className="grid grid-cols-3 gap-gutter-xs">
         {ITEMS.map((item) =>
           item.id === current ? (
             <span

@@ -1,19 +1,18 @@
 // SuCasa — responsive app shell. One state machine for the whole daily flow:
 // join → choose guesthouse → first day →
-// overview / guesthouse / manage / reviews / co-host map, with the end-of-day
-// recap after each played day. All screens share the engine's GameState.
+// overview / guesthouse / manage / reviews, with the end-of-day recap after
+// each played day. All screens share the engine's GameState.
 
 import { useEffect, useMemo, useState } from 'react';
 import { CONFIG } from '../engine/config';
 import type { DayLog, GameState } from '../engine/types';
 import { previewDay, playDay } from '../engine/tick';
 import { canPerformAction } from '../engine/actions';
-import { clampAmenities, clampNoise } from '../engine/homes';
 import { postHostReply } from '../engine/reviews';
 import { clearGame, loadGame, newGame, saveGame } from './store';
 import { GAME_CONFIG } from './data/guests';
 import type { Pending } from './screens/shared';
-import { DEFAULT_SPOT, IMAGES, type YourSpot } from './cohosts';
+import { IMAGES } from './cohosts';
 import { Join } from './screens/Join';
 import { ChooseGuesthouse, type GuesthouseChoice } from './screens/ChooseGuesthouse';
 import { FirstDay } from './screens/FirstDay';
@@ -21,7 +20,6 @@ import { Overview } from './screens/Overview';
 import { YourGuesthouse } from './screens/YourGuesthouse';
 import { Manage } from './screens/Manage';
 import { Reviews } from './screens/Reviews';
-import { CoHostMap } from './screens/CoHostMap';
 import { EndOfDay } from './screens/EndOfDay';
 import { WelcomeBack } from './screens/WelcomeBack';
 import { CoreBottomNav, CoreNavPills, type CoreNavItem } from './screens/CoreNav';
@@ -35,11 +33,9 @@ type View =
   | 'house'
   | 'manage'
   | 'reviews'
-  | 'cohostmap'
   | 'endofday';
 
 const NAME_KEY = 'sucasa-player-name-v1';
-const SPOT_KEY = 'sucasa-spot-v1';
 const GIFT_KEY = 'sucasa-gift-day-v1';
 const STARTER_KEY = 'sucasa-starter-v1';
 
@@ -80,16 +76,6 @@ function loadName(): string {
   return localStorage.getItem(NAME_KEY) ?? '';
 }
 
-function loadSpot(): YourSpot {
-  try {
-    const raw = localStorage.getItem(SPOT_KEY);
-    if (raw) return JSON.parse(raw) as YourSpot;
-  } catch {
-    // fall through to default
-  }
-  return DEFAULT_SPOT;
-}
-
 function houseImageOf(state: GameState, starter: StarterChoice | null): string {
   if (starter?.img) return starter.img;
   const home = state.homes[0];
@@ -109,17 +95,12 @@ export default function App() {
   const [state, setState] = useState<GameState | null>(() => loadGame());
   const [view, setView] = useState<View>(() => (loadGame() ? 'welcomeback' : 'join'));
   const [playerName, setPlayerName] = useState(() => loadName() || 'Sam');
-  const [spot, setSpot] = useState<YourSpot>(() => loadSpot());
   const [starter, setStarter] = useState<StarterChoice | null>(() => loadStarter());
   const [endOfDayLog, setEndOfDayLog] = useState<DayLog | null>(null);
 
   useEffect(() => {
     if (state) saveGame(state);
   }, [state]);
-
-  useEffect(() => {
-    localStorage.setItem(SPOT_KEY, JSON.stringify(spot));
-  }, [spot]);
 
   const preview = useMemo(
     () => (state ? previewDay(state, GAME_CONFIG) : null),
@@ -140,6 +121,7 @@ export default function App() {
         conflictChoices: {},
         requestChoices: {},
         acceptReferral: false,
+        serveBreakfast: false,
       };
     }
     // Suggestions are shown as hints only — the player opts in to every expense.
@@ -151,20 +133,8 @@ export default function App() {
       conflictChoices: {},
       requestChoices: {},
       acceptReferral: false,
+      serveBreakfast: false,
     };
-  }
-
-  // Switch the neighborhood feel: update the home's location and re-apply
-  // the preset's noise/amenities so the engine stays consistent.
-  function setLocation(loc: GameState['homes'][number]['location']) {
-    if (!state) return;
-    const s = structuredClone(state);
-    const home = s.homes[0];
-    home.location = loc;
-    const group = CONFIG.groups[home.group];
-    home.noise = clampNoise(CONFIG, CONFIG.locations[loc].noise + group.inherentNoise);
-    home.amenities = clampAmenities(CONFIG, CONFIG.locations[loc].amenities);
-    setState(s);
   }
 
   // A new day resets the player's not-yet-committed choices.
@@ -233,7 +203,6 @@ export default function App() {
   const coreNavActions = {
     onHome: () => setView('house'),
     onManage: () => setView('manage'),
-    onCoHosts: () => setView('cohostmap'),
     onReviews: () => setView('reviews'),
   };
   const coreNavPills = (current: CoreNavItem) => (
@@ -292,6 +261,7 @@ export default function App() {
           requestChoices: Object.keys(pending.requestChoices).length > 0 ? pending.requestChoices : undefined,
           ...(pending.amenityIssue ? { amenityIssueResponse: pending.amenityIssue } : {}),
           ...(preview.referral ? { acceptReferral: pending.acceptReferral } : {}),
+          ...(pending.serveBreakfast ? { serveBreakfast: true } : {}),
         },
       ],
       GAME_CONFIG
@@ -350,7 +320,6 @@ export default function App() {
           onOpenHouse={() => setView('house')}
           onManage={() => setView('manage')}
           onReviews={() => setView('reviews')}
-          onCoHostMap={() => setView('cohostmap')}
         />
       )}
 
@@ -363,6 +332,9 @@ export default function App() {
           declined={pending.declined}
           pending={pending}
           setPending={setPending}
+          referral={preview.referral}
+          acceptReferral={pending.acceptReferral}
+          onAcceptReferral={acceptReferral}
           onToggleDecline={(id) =>
             setPending((p) => {
               const declined = new Set(p.declined);
@@ -399,23 +371,6 @@ export default function App() {
           onBack={() => setView('house')}
           onManage={() => setView('manage')}
           onReply={postReply}
-        />
-      )}
-
-      {view === 'cohostmap' && (
-        <CoHostMap
-          mode="visit"
-          spot={spot}
-          setSpot={setSpot}
-          location={home.location}
-          onSetLocation={setLocation}
-          playerName={playerName}
-          coHostAssists={state.coHostAssists}
-          referral={preview.referral}
-          acceptReferral={pending.acceptReferral}
-          onAcceptReferral={acceptReferral}
-          onPlace={() => setView('house')}
-          onBack={() => setView('overview')}
         />
       )}
 

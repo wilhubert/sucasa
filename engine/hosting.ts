@@ -105,6 +105,8 @@ export interface AttemptStayInput {
   viaCoHost?: boolean;
   /** Score penalty from the day's unresolved amenity breakdown (0 = none). */
   amenityIssuePenalty?: number;
+  /** Breakfast was served today: happier review + the food soothe tag. */
+  breakfast?: boolean;
 }
 
 /**
@@ -164,7 +166,12 @@ export function attemptStay(cfg: GameConfig, input: AttemptStayInput): StayResul
     amenityAdj = input.amenityIssuePenalty ?? 0;
   }
 
-  const { penalty, soothed } = personaFit(cfg, home, personaId);
+  const { penalty, soothed } = personaFit(
+    cfg,
+    home,
+    personaId,
+    input.breakfast ? new Set([cfg.hosting.breakfast.sootheTag]) : undefined
+  );
   const review: Review = makeReview(
     cfg,
     seed,
@@ -176,6 +183,7 @@ export function attemptStay(cfg: GameConfig, input: AttemptStayInput): StayResul
     { soothed, penalty },
     personaId,
     {
+      ...(input.breakfast ? { breakfast: cfg.hosting.breakfast.reviewBonus } : {}),
       ...(criticAdj !== 0 ? { critic: criticAdj } : {}),
       ...(amenityAdj !== 0 ? { amenityIssue: amenityAdj } : {}),
       ...(input.requestDeclined ? { request: -cfg.booking.requests.declineRatingPenalty } : {}),

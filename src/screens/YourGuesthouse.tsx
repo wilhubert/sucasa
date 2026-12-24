@@ -1,14 +1,14 @@
 // Your guesthouse (design: your_guesthouse). The house scene with today's
-// Your guesthouse (design: your_guesthouse). The house scene with today's
 // event, guests from the engine preview, a seeded 3-day forecast, and town
 // stats.
 
 import { useState } from 'react';
 import { CONFIG } from '../../engine/config';
-import type { DayPreview, EventId, GameState } from '../../engine/types';
+import type { CoHostReferralOffer, DayPreview, EventId, GameState } from '../../engine/types';
 import { eventForDay } from '../../engine/guests';
 import { conflictCandidatesOf } from '../../engine/booking';
 import { ARCHETYPES, archetypeLabelOf, guestById } from '../data/guests';
+import { CO_HOSTS } from '../cohosts';
 import type { Pending } from './shared';
 import { Button, Card, Icon, Page } from '../ui/bits';
 
@@ -34,6 +34,9 @@ export function YourGuesthouse({
   declined,
   pending,
   setPending,
+  referral,
+  acceptReferral,
+  onAcceptReferral,
   onToggleDecline,
   onBack,
   onManage,
@@ -48,6 +51,11 @@ export function YourGuesthouse({
   /** The day's not-yet-committed tactical choices (conflicts, requests). */
   pending: Pending;
   setPending: (p: Pending) => void;
+  /** An overbooked co-host's waitlisted guest for the slot a cancellation freed. */
+  referral?: CoHostReferralOffer;
+  /** Whether the player already accepted the referral. */
+  acceptReferral?: boolean;
+  onAcceptReferral?: () => void;
   onToggleDecline: (arrivalId: string) => void;
   onBack: () => void;
   onManage: () => void;
@@ -125,6 +133,24 @@ export function YourGuesthouse({
               {`Rate: ${home.rate} coins`}
             </span>
           </div>
+
+          {/* Breakfast service: opt-in per day, charged per hosted guest */}
+          <button
+            type="button"
+            onClick={() => setPending({ ...pending, serveBreakfast: !pending.serveBreakfast })}
+            aria-pressed={pending.serveBreakfast}
+            className={`self-start inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-full font-body text-label-sm transition-colors ${
+              pending.serveBreakfast
+                ? 'bg-success text-light-on-primary shadow-sm'
+                : 'bg-light-secondary-container text-light-on-secondary-container hover:bg-light-primary hover:text-light-on-primary'
+            }`}
+          >
+            <Icon name="bakery_dining" className="text-base" />
+            {pending.serveBreakfast ? 'Breakfast on' : 'Serve breakfast'}
+            <span className="font-mono text-mono-sm tabular-nums">
+              {`+$${CONFIG.hosting.breakfast.costPerGuest}/guest`}
+            </span>
+          </button>
           {preview.cancellation && (
             <div className="rounded-xl bg-light-surface-container-low border border-dashed border-light-outline-variant px-gutter-md py-gutter-sm flex items-center gap-gutter-sm">
               <Icon name="event_busy" className="text-light-on-surface-variant" />
@@ -147,9 +173,32 @@ export function YourGuesthouse({
               {preview.arrivals.slice(0, 4).map((a) => {
                 const seg = CONFIG.segments[a.segment];
                 const persona = guestById(a.personaId);
-                const budget = Math.round(a.effectiveBudget);
                 const turnedAway = declined.has(a.id);
                 const requestChoice = pending.requestChoices[a.id] ?? 'accept';
+                // Archetype + stay length; only problems add a status hint —
+                // happy guests simply book, their willingness to pay is not
+                // shown (the player sets the rate, guests respond).
+                const sub = a.cancelled
+                  ? 'cancelled last-minute — the slot stays open'
+                  : persona
+                    ? `${archetypeLabelOf(persona)} · ${persona.stayNights} night${
+                        persona.stayNights === 1 ? '' : 's'
+                      }${
+                        turnedAway
+                          ? a.fits
+                            ? a.redFlagNote
+                              ? ' · turned away — red flags, no fame cost'
+                              : ` · turned away — word gets around (${-CONFIG.refusal.famePenalty} fame)`
+                            : ' · turned away — they were not going to book anyway'
+                          : a.fits
+                            ? ''
+                            : ` · ${a.blockers[0] ?? 'looking elsewhere'}`
+                      }`
+                    : turnedAway
+                      ? 'Turned away for today'
+                      : a.fits
+                        ? ''
+                        : a.blockers[0] ?? 'Looking elsewhere';
                 return (
                   <article
                     key={a.id}
@@ -186,32 +235,13 @@ export function YourGuesthouse({
                           <h3 className="font-body text-title-md text-light-on-surface">
                             {persona ? persona.name : seg.label}
                           </h3>
-                          <p className="font-body text-body-sm text-light-on-surface-variant">
-                            {a.cancelled
-                              ? 'cancelled last-minute — the slot stays open'
-                              : persona
-                                ? `${archetypeLabelOf(persona)} · ${persona.stayNights} night${persona.stayNights === 1 ? '' : 's'} · ${
-                                    turnedAway
-                                      ? a.fits
-                                        ? a.redFlagNote
-                                          ? 'turned away — red flags, no fame cost'
-                                          : `turned away — word gets around (${-CONFIG.refusal.famePenalty} fame)`
-                                        : 'turned away — they were not going to book anyway'
-                                      : a.fits
-                                        ? 'ready to book your place'
-                                        : a.blockers[0] ?? 'looking elsewhere'
-                                  }`
-                                : turnedAway
-                                  ? 'Turned away for today'
-                                  : a.fits
-                                    ? 'Ready to book your place'
-                                    : a.blockers[0] ?? 'Looking elsewhere'}
-                          </p>
+                          {sub && (
+                            <p className="font-body text-body-sm text-light-on-surface-variant">
+                              {sub}
+                            </p>
+                          )}
                         </div>
                       </div>
-                      <span className="shrink-0 inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container-lowest font-mono text-mono-sm text-light-tertiary tabular-nums">
-                        {`${budget} coins`}
-                      </span>
                     </header>
                     {(a.redFlagNote || a.coHostWarned || a.request) && !a.cancelled && (
                       <div className="flex flex-wrap gap-gutter-xs">
@@ -270,13 +300,6 @@ export function YourGuesthouse({
                       </div>
                     )}
                     <div className="flex items-center justify-between gap-gutter-sm">
-                      {a.fits && !turnedAway && !a.cancelled && (
-                        <p className="font-body text-body-sm text-light-on-surface-variant text-pretty flex-1">
-                          {home.rate <= a.effectiveBudget * 0.8
-                            ? `Your ${home.rate}-coin rate is a great bargain for them—room for a second guest today.`
-                            : `Your ${home.rate}-coin rate fits their ${budget} coins.`}
-                        </p>
-                      )}
                       {!a.cancelled &&
                         (turnedAway ? (
                           <Button
@@ -324,13 +347,6 @@ export function YourGuesthouse({
                   <h2 className="font-headline text-headline-md text-light-on-surface">
                     One open slot, two candidates
                   </h2>
-                  <p className="font-body text-body-sm text-light-on-surface-variant text-pretty mt-gutter-xs">
-                    More guests want in than you have slots. Accepting one turns the other
-                    away for free; passing to the co-host sends the runner-up to a co-host
-                    with an open slot for{' '}
-                    +{CONFIG.booking.conflict.passToCoHostAssists} co-host assist
-                    {CONFIG.booking.conflict.passToCoHostAssists === 1 ? '' : 's'}.
-                  </p>
                 </div>
               </div>
               <div className="grid gap-gutter-sm md:grid-cols-2">
@@ -363,8 +379,7 @@ export function YourGuesthouse({
                             {persona ? persona.name : CONFIG.segments[cand.segment].label}
                           </h3>
                           <span className="font-body text-label-sm text-light-on-surface-variant">
-                            {persona ? archetypeLabelOf(persona) : CONFIG.segments[cand.segment].label} ·
-                            pays about ${Math.round(cand.effectiveBudget)}
+                            {persona ? archetypeLabelOf(persona) : CONFIG.segments[cand.segment].label}
                           </span>
                         </div>
                       </div>
@@ -446,23 +461,42 @@ export function YourGuesthouse({
           );
         })}
 
-        {/* Co-host standby note (the answer itself lives on the Co-host Map) */}
-        {preview.referral && (
-          <section className="rounded-xl bg-light-surface-container-lowest p-gutter-lg shadow-sm border border-light-tertiary/50 flex items-start gap-gutter-md">
-            <div className="w-10 h-10 rounded-full bg-light-secondary-container text-light-tertiary flex items-center justify-center shrink-0">
-              <Icon name="connecting_airports" />
+        {/* Co-host standby: an overbooked co-host's guest for the open slot */}
+        {referral && (
+          <section
+            aria-label="Co-host standby referral"
+            className="rounded-xl bg-light-surface-container-lowest p-gutter-lg shadow-sm border border-light-tertiary/50 flex flex-col gap-gutter-sm"
+          >
+            <div className="flex items-start gap-gutter-md">
+              <div className="w-10 h-10 rounded-full bg-light-secondary-container text-light-tertiary flex items-center justify-center shrink-0">
+                <Icon name="connecting_airports" />
+              </div>
+              <div className="min-w-0">
+                <span className="font-body text-label-sm text-light-tertiary">Co-host standby</span>
+                <h2 className="font-body text-title-md text-light-on-surface">
+                  {CO_HOSTS[0].name} is overbooked
+                </h2>
+                <p className="font-body text-body-sm text-light-on-surface-variant text-pretty mt-gutter-xs">
+                  {(() => {
+                    const persona = guestById(referral.personaId);
+                    return acceptReferral
+                      ? `${persona ? persona.name : 'Their guest'} takes your open slot when doors open — your co-host owes you one.`
+                      : `${persona ? persona.name : 'A waitlisted guest'} can fill the slot today's cancellation left open, before doors open.`;
+                  })()}
+                </p>
+              </div>
             </div>
-            <div>
-              <h2 className="font-body text-title-md text-light-on-surface">Co-host standby</h2>
-              <p className="font-body text-body-sm text-light-on-surface-variant text-pretty mt-gutter-xs">
-                {(() => {
-                  const persona = guestById(preview.referral.personaId);
-                  return pending.acceptReferral
-                    ? `${persona ? persona.name : 'Their guest'} takes the open slot when doors open — your co-host owes you one.`
-                    : `An overbooked co-host wants to send ${persona ? persona.name : 'a waitlisted guest'} to your open slot. Answer on the world map before doors open.`;
-                })()}
-              </p>
-            </div>
+            <Button
+              variant={acceptReferral ? 'neutral' : 'primary'}
+              disabled={acceptReferral}
+              onClick={onAcceptReferral}
+              className="self-start"
+            >
+              <Icon name="check_circle" className="text-title-md" />
+              <span className="font-body text-label-lg">
+                {acceptReferral ? 'Referral accepted' : 'Take them in'}
+              </span>
+            </Button>
           </section>
         )}
 

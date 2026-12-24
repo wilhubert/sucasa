@@ -1,7 +1,7 @@
 // Choose your starter BnB (design: choose_guesthouse_mobile + _desktop).
-// Local mode shows the 3 universal local plays; the global pill opens the
-// modal with the 12 global spots. Selecting a global card switches the pills
-// and closes the modal; "Use my location" re-selects the first local play.
+// The pills switch between the 3 universal local plays and the 12 global
+// spots; the active list renders inline. "Use my location" re-selects the
+// first local play; the global pill re-selects the first global spot.
 
 import { useState } from 'react';
 import type { GroupId, LocationPresetId } from '../../engine/types';
@@ -108,19 +108,18 @@ export function ChooseGuesthouse({
   onBack: () => void;
 }) {
   const [selectedKey, setSelectedKey] = useState(LOCAL_PROPERTIES[0].key);
-  const [globalOpen, setGlobalOpen] = useState(false);
 
   const selected = STARTER_PROPERTIES.find((p) => p.key === selectedKey) ?? STARTER_PROPERTIES[0];
   const isLocal = selected.local;
+  const shownProperties = isLocal ? LOCAL_PROPERTIES : GLOBAL_PROPERTIES;
 
   const pillBase =
-    'flex-1 md:flex-none inline-flex items-center justify-center gap-1.5 md:gap-gutter-xs px-gutter-sm md:px-gutter-lg py-gutter-xs rounded-full font-body text-label-sm transition-colors duration-state-change';
+    'flex-1 md:flex-none inline-flex items-center justify-center gap-1.5 md:gap-gutter-xs px-gutter-md md:px-gutter-lg py-gutter-sm md:py-gutter-md rounded-full font-body text-label-sm transition-colors duration-state-change';
   const pillActive = 'bg-light-primary text-light-on-primary shadow-sm';
   const pillIdle = 'bg-light-surface-container-high text-light-on-surface hover:bg-light-surface-container-highest';
 
   const select = (property: StarterProperty) => {
     setSelectedKey(property.key);
-    if (!property.local) setGlobalOpen(false);
   };
 
   return (
@@ -174,7 +173,7 @@ export function ChooseGuesthouse({
               </button>
               <button
                 type="button"
-                onClick={() => setGlobalOpen(true)}
+                onClick={() => select(GLOBAL_PROPERTIES[0])}
                 className={`${pillBase} ${!isLocal ? pillActive : pillIdle}`}
               >
                 <Icon name="public" className="text-base" />
@@ -187,12 +186,14 @@ export function ChooseGuesthouse({
             </span>
           </div>
 
-          {/* 3 local starter BnBs (shown while "Use my location" is active) */}
+          {/* Active starter BnB list: 3 local plays or 12 global spots */}
           <div
-            aria-label="Local starter BnBs"
-            className="flex flex-col gap-gutter-sm md:grid md:grid-cols-3 md:gap-gutter-lg md:items-stretch"
+            aria-label={isLocal ? 'Local starter BnBs' : 'Global starter BnBs'}
+            className={`flex flex-col gap-gutter-sm md:grid md:gap-gutter-lg md:items-stretch ${
+              isLocal ? 'md:grid-cols-3' : 'md:grid-cols-2 lg:grid-cols-3'
+            }`}
           >
-            {LOCAL_PROPERTIES.map((p) => (
+            {shownProperties.map((p) => (
               <BnbCard
                 key={p.key}
                 property={p}
@@ -228,57 +229,6 @@ export function ChooseGuesthouse({
           </Button>
         </footer>
       </main>
-
-      {/* Popup modal: the 12 global starter BnBs */}
-      {globalOpen && (
-        <div
-          className="fixed inset-0 z-50 bg-light-on-surface/45 flex items-end md:items-center justify-center p-gutter-sm md:p-gutter-xl"
-          role="dialog"
-          aria-modal="true"
-          aria-label="12 Global Starter BnBs"
-          onClick={() => setGlobalOpen(false)}
-        >
-          <div
-            className="w-full max-w-md md:max-w-5xl max-h-[85vh] rounded-2xl bg-light-surface p-gutter-lg md:p-gutter-xl shadow-2xl border border-light-outline-variant/60 flex flex-col gap-gutter-md md:gap-gutter-lg"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-start justify-between gap-gutter-sm md:gap-gutter-md shrink-0">
-              <div>
-                <span className="font-body text-label-sm text-light-primary">
-                  <span className="md:hidden">Non-location options</span>
-                  <span className="hidden md:inline">Non-location starter properties</span>
-                </span>
-                <h2 className="font-headline text-headline-md text-light-on-surface">
-                  <span className="md:hidden">12 Global Starter BnBs</span>
-                  <span className="hidden md:inline">12 Global Starter BnBs (Lv. 1–5)</span>
-                </h2>
-                <p className="hidden md:block font-body text-body-sm text-light-on-surface-variant text-pretty">
-                  Pick any spot around the world—noise, access, things to do &amp; cuisine are
-                  baked into each property.
-                </p>
-              </div>
-              <button
-                type="button"
-                aria-label="Close 12 global BnBs"
-                onClick={() => setGlobalOpen(false)}
-                className="w-9 h-9 md:w-10 md:h-10 rounded-full bg-light-surface-container-high text-light-on-surface flex items-center justify-center hover:bg-light-surface-container-highest transition-colors shrink-0"
-              >
-                <Icon name="close" className="text-lg" />
-              </button>
-            </div>
-            <div className="flex flex-col md:grid md:grid-cols-2 lg:grid-cols-3 gap-gutter-md md:gap-gutter-lg items-stretch overflow-y-auto pr-1">
-              {GLOBAL_PROPERTIES.map((p) => (
-                <BnbCard
-                  key={p.key}
-                  property={p}
-                  selected={selectedKey === p.key}
-                  onSelect={() => select(p)}
-                />
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
     </Page>
   );
 }

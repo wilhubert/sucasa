@@ -272,6 +272,13 @@ export interface GameConfig {
       comfort: number; // [spec] -5
       fame: number; // [spec] -5
     };
+    /** Optional breakfast service: a per-guest day cost for happier reviews. */
+    breakfast: {
+      costPerGuest: number;
+      reviewBonus: number;
+      /** Persona soothe tag a served breakfast counts as (wins over food lovers). */
+      sootheTag: string;
+    };
     /** A second stay in one day only happens at or below this price ratio. [spec] */
     bargainRatio: number; // [spec] 0.7
     /** Unrated (New) homes only attract segments whose min rating is this or lower. [spec 5.3] */
@@ -694,6 +701,7 @@ export const CONFIG: GameConfig = {
       highRatingBonus: { amount: 20, minRating: 4.5, minPriceRatio: 0.9 },
     },
     wear: { cleanliness: -15, comfort: -5, fame: -5 },
+    breakfast: { costPerGuest: 12, reviewBonus: 0.3, sootheTag: 'food' },
     bargainRatio: 0.7,
     unratedMaxMinRating: 3.5,
   },
