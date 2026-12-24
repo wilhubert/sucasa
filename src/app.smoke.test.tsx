@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // Smoke test for the responsive app shell: walks the whole player flow —
-// join, choose guesthouse, co-host map, first day, guesthouse, manage, end of
-// day, overview — and checks each screen renders its headline content.
+// join, choose guesthouse, first day, guesthouse, manage, end of day,
+// overview — and checks each screen renders its headline content.
 
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
@@ -19,8 +19,7 @@ afterEach(() => {
 function onboard() {
   fireEvent.click(screen.getByRole('button', { name: /Join the group/i }));
   fireEvent.click(screen.getByRole('button', { name: /Choose Passenger Bus/i }));
-  fireEvent.click(screen.getByRole('button', { name: /Place my guesthouse/i }));
-  fireEvent.click(screen.getByRole('button', { name: /Set price and continue/i }));
+  fireEvent.click(screen.getByRole('button', { name: /Open your doors/i }));
 }
 
 /**
@@ -57,17 +56,12 @@ describe('app flow', () => {
     expect(screen.getByText('Choose your starter BnB')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Choose Passenger Bus/i }));
 
-    // Co-host map (onboarding)
-    expect(screen.getByText('Your co-hosts across the world')).toBeTruthy();
-    expect(screen.getByText(/friends abroad/i)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: /Place my guesthouse/i }));
-
-    // First day
+    // First day (directly after choosing the guesthouse)
     expect(screen.getByText('Welcome to your first guesthouse')).toBeTruthy();
     // The arriving guest shows as a named persona request with a stay length.
     expect(screen.getByText(/Excited to be your first guest!/i)).toBeTruthy();
     expect(screen.getByText(/· \d+ nights? ·/i)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: /Set price and continue/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Open your doors/i }));
 
     // Your guesthouse
     expect(screen.getByText(/Today's guests/i)).toBeTruthy();
@@ -114,8 +108,11 @@ describe('app flow', () => {
     render(<App />);
     fireEvent.click(screen.getByRole('button', { name: /Join the group/i }));
     fireEvent.click(screen.getByRole('button', { name: /Choose Passenger Bus/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Open your doors/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Back to overview/i }));
+    fireEvent.click(screen.getByRole('button', { name: /World map/i }));
 
-    // Co-host map onboarding: default Portland + canal side feel.
+    // Co-host map: default Portland + canal side feel.
     const firstPath = document.querySelector('svg[viewBox="0 0 400 300"] path');
     expect(firstPath?.getAttribute('d')).toMatch(/^M 76 102 Q 148 52 220 87$/);
 

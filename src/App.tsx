@@ -1,5 +1,5 @@
 // SuCasa — responsive app shell. One state machine for the whole daily flow:
-// join → choose guesthouse → co-host map (drop your spot) → first day →
+// join → choose guesthouse → first day →
 // overview / guesthouse / manage / reviews / co-host map, with the end-of-day
 // recap after each played day. All screens share the engine's GameState.
 
@@ -29,7 +29,6 @@ import { CoreBottomNav, CoreNavPills, type CoreNavItem } from './screens/CoreNav
 type View =
   | 'join'
   | 'choose'
-  | 'cohostmap-onboard'
   | 'firstday'
   | 'welcomeback'
   | 'overview'
@@ -203,10 +202,10 @@ export default function App() {
               localStorage.setItem(STARTER_KEY, JSON.stringify(picked));
               setStarter(picked);
               setState(fresh);
-              setView('cohostmap-onboard');
+              setView('firstday');
             }}
           />
-        ) : view === 'cohostmap-onboard' && state ? null : (
+        ) : (
           <Join
             hasSave={false}
             onJoin={(name) => {
@@ -222,21 +221,6 @@ export default function App() {
   }
 
   // Onboarding continues once the game state exists.
-  if (view === 'cohostmap-onboard') {
-    return (
-      <CoHostMap
-        mode="onboarding"
-        spot={spot}
-        setSpot={setSpot}
-        location={state.homes[0].location}
-        onSetLocation={setLocation}
-        playerName={playerName}
-        onPlace={() => setView('firstday')}
-        onBack={() => setView('choose')}
-      />
-    );
-  }
-
   if (view === 'firstday') {
     return (
       <FirstDay

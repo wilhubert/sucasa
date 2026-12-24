@@ -1,7 +1,7 @@
 // First day (design: first_day_mobile + first_day_desktop). Guided three-step
 // opening: set your opening price, welcome your first guest (accept / pass to
-// a co-host / turn away) and send your opening postcard. The "Set price and
-// continue" CTA is the only engine interaction: it calls onDone(rate).
+// a co-host / turn away) and send your opening postcard. The "Open your
+// doors" CTA is the only engine interaction: it calls onDone(rate).
 
 import { useState } from 'react';
 import type { DayPreview, GameState } from '../../engine/types';
@@ -346,7 +346,7 @@ export function FirstDay({
 
           <div className="flex flex-col gap-gutter-xs pt-gutter-xs">
             <Button variant="primary" size="lg" className="w-full" onClick={() => onDone(rate)}>
-              <span className="font-body text-label-lg">Set price and continue</span>
+              <span className="font-body text-label-lg">Open your doors</span>
             </Button>
           </div>
         </section>
