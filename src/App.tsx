@@ -254,24 +254,26 @@ export default function App() {
   if (view === 'welcomeback') {
     const giftDay = Number(localStorage.getItem(GIFT_KEY) ?? '-1');
     return (
-      <>
-        <WelcomeBack
-          state={state}
-          playerName={playerName}
-          houseTitle={houseTitleOf(state, starter)}
-          houseImage={houseImageOf(state, starter)}
-          nav={coreNavPills('home')}
-          onCollect={() => {
-            if (giftDay >= state.day) return;
-            const s = structuredClone(state);
-            s.pot += 50;
-            setState(s);
-            localStorage.setItem(GIFT_KEY, String(state.day));
-          }}
-          onContinue={() => setView('house')}
-        />
+      <div className="flex h-[100dvh] flex-col md:h-auto">
+        <div className="min-h-0 flex-1 overflow-y-auto md:overflow-y-visible">
+          <WelcomeBack
+            state={state}
+            playerName={playerName}
+            houseTitle={houseTitleOf(state, starter)}
+            houseImage={houseImageOf(state, starter)}
+            nav={coreNavPills('home')}
+            onCollect={() => {
+              if (giftDay >= state.day) return;
+              const s = structuredClone(state);
+              s.pot += 50;
+              setState(s);
+              localStorage.setItem(GIFT_KEY, String(state.day));
+            }}
+            onContinue={() => setView('house')}
+          />
+        </div>
         <CoreBottomNav current="home" actions={coreNavActions} />
-      </>
+      </div>
     );
   }
 
@@ -348,7 +350,8 @@ export default function App() {
   };
 
   return (
-    <>
+    <div className="flex h-[100dvh] flex-col md:h-auto">
+      <div className="min-h-0 flex-1 overflow-y-auto md:overflow-y-visible">
       {view === 'overview' && (
         <Overview
           state={state}
@@ -441,6 +444,8 @@ export default function App() {
         />
       )}
 
+      </div>
+
       {/* Mobile bottom nav for the core-loop screens that use it */}
       {(view === 'manage' || view === 'reviews') && (
         <CoreBottomNav
@@ -459,6 +464,6 @@ export default function App() {
           Start over
         </button>
       )}
-    </>
+    </div>
   );
 }

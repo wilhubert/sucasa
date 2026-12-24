@@ -133,7 +133,7 @@ export function Page({
   // Mobile: single centered column. Desktop (md+): wider centered column.
   return (
     <div
-      className={`min-h-screen w-full mx-auto flex flex-col gap-gutter-lg md:gap-gutter-xl px-page-margin py-gutter-xl ${maxW} md:px-gutter-xl ${className}`}
+      className={`min-h-[100dvh] w-full mx-auto flex flex-col gap-gutter-lg md:gap-gutter-xl px-page-margin py-gutter-xl ${maxW} md:px-gutter-xl ${className}`}
     >
       {children}
     </div>
