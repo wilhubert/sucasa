@@ -167,17 +167,6 @@ export default function App() {
     setState(s);
   }
 
-  // Decor with gameplay tags (pet bowls, late-night lanterns) lives in the
-  // guesthouse scene but affects who books: sync it into the home state.
-  function setDecorTags(tags: string[]) {
-    if (!state) return;
-    const current = state.homes[0].decorTags ?? [];
-    if (current.length === tags.length && tags.every((t) => current.includes(t))) return;
-    const s = structuredClone(state);
-    s.homes[0].decorTags = tags;
-    setState(s);
-  }
-
   // A new day resets the player's not-yet-committed choices.
   useEffect(() => {
     if (state) setPending(freshPending(state));
@@ -385,7 +374,6 @@ export default function App() {
           onBack={() => setView('overview')}
           onManage={() => setView('manage')}
           onEndDay={endDay}
-          onDecorTags={setDecorTags}
         />
       )}
 

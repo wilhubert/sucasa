@@ -194,7 +194,7 @@ export function FirstDay({
                 <Icon name="payments" className="text-base text-light-primary shrink-0 mt-0.5" />
                 <p className="font-body text-body-sm text-light-on-surface-variant text-pretty">
                   <strong className="text-light-on-surface">Price for momentum:</strong> Lower
-                  opening rates fill your slot fast; raise your price once decor and reviews climb.
+                  opening rates fill your slot fast; raise your price once your reviews climb.
                 </p>
               </li>
               <li className="flex items-start gap-gutter-xs">

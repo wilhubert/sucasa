@@ -452,8 +452,8 @@ export function Overview({
               </div>
               <footer className="grid grid-cols-[1.5fr_1fr] md:grid-cols-[1.4fr_1fr] gap-gutter-sm">
                 <Button variant="primary" onClick={onOpenHouse}>
-                  <Icon name="palette" className="text-title-md" />
-                  <span className="font-body text-label-lg">Open &amp; decorate</span>
+                  <Icon name="cottage" className="text-title-md" />
+                  <span className="font-body text-label-lg">Open your guesthouse</span>
                 </Button>
                 <Button variant="secondary" onClick={onManage}>
                   <span className="font-body text-label-lg">Manage</span>

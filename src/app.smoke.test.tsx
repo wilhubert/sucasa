@@ -65,7 +65,6 @@ describe('app flow', () => {
 
     // Your guesthouse
     expect(screen.getByText(/Today's guests/i)).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Decorate' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Manage/i }));
 
     // Manage
@@ -139,18 +138,6 @@ describe('app flow', () => {
     expect(screen.getByRole('button', { name: 'Your pin in Utrecht' })).toBeTruthy();
     expect((screen.getByLabelText('Home base city') as HTMLSelectElement).value).toBe('Utrecht');
     Reflect.deleteProperty(window.navigator, 'geolocation');
-  });
-
-  it('decorates a hotspot and persists the choice', () => {
-    render(<App />);
-    onboard();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Decorate' }));
-    fireEvent.click(screen.getByRole('button', { name: /Balcony Eave/i }));
-    fireEvent.click(screen.getByText('Brass Lantern'));
-
-    const placed = JSON.parse(localStorage.getItem('sucasa-decor-v1') ?? '{}');
-    expect(placed.porch).toBe('lantern');
   });
 
   it('turns an arriving guest away before the day ends', () => {
@@ -228,7 +215,7 @@ describe('app flow', () => {
     expect(screen.getByText(/Referral accepted/i)).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: /Back to your guesthouse/i }));
-    fireEvent.click(screen.getByRole('button', { name: /Open & decorate/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Open your guesthouse/i }));
     fireEvent.click(screen.getByRole('button', { name: /Welcome guests/i }));
     expect(screen.getByText(/Good night, Sam/i)).toBeTruthy();
     // The co-host's wellness guest (Yuna) filled the freed slot.
