@@ -254,21 +254,24 @@ export default function App() {
   if (view === 'welcomeback') {
     const giftDay = Number(localStorage.getItem(GIFT_KEY) ?? '-1');
     return (
-      <WelcomeBack
-        state={state}
-        playerName={playerName}
-        houseTitle={houseTitleOf(state, starter)}
-        houseImage={houseImageOf(state, starter)}
-        nav={coreNavPills('home')}
-        onCollect={() => {
-          if (giftDay >= state.day) return;
-          const s = structuredClone(state);
-          s.pot += 50;
-          setState(s);
-          localStorage.setItem(GIFT_KEY, String(state.day));
-        }}
-        onContinue={() => setView('house')}
-      />
+      <>
+        <WelcomeBack
+          state={state}
+          playerName={playerName}
+          houseTitle={houseTitleOf(state, starter)}
+          houseImage={houseImageOf(state, starter)}
+          nav={coreNavPills('home')}
+          onCollect={() => {
+            if (giftDay >= state.day) return;
+            const s = structuredClone(state);
+            s.pot += 50;
+            setState(s);
+            localStorage.setItem(GIFT_KEY, String(state.day));
+          }}
+          onContinue={() => setView('house')}
+        />
+        <CoreBottomNav current="home" actions={coreNavActions} />
+      </>
     );
   }
 

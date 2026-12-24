@@ -1,7 +1,6 @@
 // Core loop navigation (designs: overview, manage, reviews and welcome_back
 // exports). Desktop: pill nav in the header between the title and the pot
-// pill. Mobile: fixed bottom bar (manage/reviews/overview); welcome_back's
-// exports use the header pill at every width.
+// pill. Mobile: fixed bottom bar on every screen that shows the menu.
 
 import type { ReactNode } from 'react';
 import { Icon } from '../ui/bits';

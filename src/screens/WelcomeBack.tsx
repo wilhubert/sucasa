@@ -44,7 +44,7 @@ export function WelcomeBack({
   playerName: string;
   houseTitle: string;
   houseImage: string;
-  /** Core loop nav pill; the welcome_back exports show it at every width. */
+  /** Core loop nav pill (desktop header; mobile uses the App bottom bar). */
   nav?: ReactNode;
   onCollect: () => void;
   onContinue: () => void;
@@ -86,7 +86,7 @@ export function WelcomeBack({
     : `${waitingCount} postcard${waitingCount === 1 ? '' : 's'} waiting`;
 
   return (
-    <Page maxW="md:max-w-5xl">
+    <Page maxW="md:max-w-5xl" className="pb-24 md:pb-gutter-xl">
       <header className="flex flex-wrap items-center justify-between gap-gutter-md">
         <div className="flex items-center gap-gutter-md min-w-0">
           <img
@@ -103,7 +103,7 @@ export function WelcomeBack({
             </h1>
           </div>
         </div>
-        {nav && <div className="shrink-0">{nav}</div>}
+        {nav && <div className="hidden md:block shrink-0">{nav}</div>}
 
         <div className="inline-flex items-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded-full bg-light-secondary-container text-light-on-secondary-container">
           <Icon name="savings" className="text-lg" />
