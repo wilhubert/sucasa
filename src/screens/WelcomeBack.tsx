@@ -86,7 +86,7 @@ export function WelcomeBack({
     : `${waitingCount} postcard${waitingCount === 1 ? '' : 's'} waiting`;
 
   return (
-    <Page maxW="md:max-w-5xl" className="pb-24 md:pb-gutter-xl">
+    <Page maxW="md:max-w-5xl">
       <header className="flex flex-wrap items-center justify-between gap-gutter-md">
         <div className="flex items-center gap-gutter-md min-w-0">
           <img

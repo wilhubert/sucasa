@@ -1,6 +1,6 @@
 // Core loop navigation (designs: overview, manage, reviews and welcome_back
 // exports). Desktop: pill nav in the header between the title and the pot
-// pill. Mobile: fixed bottom bar on every screen that shows the menu.
+// pill. Mobile: sticky bottom bar on every screen that shows the menu.
 
 import type { ReactNode } from 'react';
 import { Icon } from '../ui/bits';
@@ -62,7 +62,7 @@ export function CoreNavPills({
   );
 }
 
-/** The fixed mobile bottom bar; hidden from md up where the header pill shows. */
+/** The sticky mobile bottom bar; hidden from md up where the header pill shows. */
 export function CoreBottomNav({
   current,
   actions,
@@ -73,7 +73,7 @@ export function CoreBottomNav({
   return (
     <nav
       aria-label="Core loop navigation"
-      className="md:hidden fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md z-30 bg-light-surface-container-lowest/95 backdrop-blur-md border-t border-light-outline-variant/60 px-gutter-sm py-gutter-xs"
+      className="md:hidden sticky bottom-0 z-30 w-full max-w-md mx-auto bg-light-surface-container-lowest/95 backdrop-blur-md border-t border-light-outline-variant/60 px-gutter-sm py-gutter-xs"
     >
       <div className="grid grid-cols-4 gap-gutter-xs">
         {ITEMS.map((item) =>

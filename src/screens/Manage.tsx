@@ -182,7 +182,7 @@ export function Manage({
   const challengeChoice = openChallenge ? pending.challengeChoices[openChallenge.id] : undefined;
 
   return (
-    <Page maxW="md:max-w-5xl" className="pb-24 md:pb-gutter-xl">
+    <Page maxW="md:max-w-5xl">
       <header className="flex items-center justify-between gap-gutter-sm md:gap-gutter-md">
         <div className="flex items-center gap-gutter-sm md:gap-gutter-md min-w-0">
           <button
