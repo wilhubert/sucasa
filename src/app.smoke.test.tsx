@@ -56,11 +56,11 @@ describe('app flow', () => {
     expect(screen.getByText('Choose your starter BnB')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Choose Passenger Bus/i }));
 
-    // First day (directly after choosing the guesthouse)
+    // First day (directly after choosing the guesthouse): the co-host note and
+    // the host playbook sit beside the property preview, not behind popups.
     expect(screen.getByText('Welcome to your first guesthouse')).toBeTruthy();
-    // The arriving guest shows as a named persona request with a stay length.
-    expect(screen.getByText(/Excited to be your first guest!/i)).toBeTruthy();
-    expect(screen.getByText(/· \d+ nights? ·/i)).toBeTruthy();
+    expect(screen.getByText('Note from Maya & Mateo')).toBeTruthy();
+    expect(screen.getByText('Rules & strategies')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Open your doors/i }));
 
     // Your guesthouse

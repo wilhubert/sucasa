@@ -184,7 +184,6 @@ export default function App() {
     return (
       <FirstDay
         state={state}
-        preview={preview}
         playerName={playerName}
         houseTitle={houseTitleOf(state, starter)}
         houseImage={houseImageOf(state, starter)}
